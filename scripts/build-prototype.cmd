@@ -3,7 +3,10 @@ rem RopaOS prototype build wrapper for Windows CMD.
 rem Calls scripts/build-prototype.sh inside WSL2 Ubuntu as root.
 setlocal
 set "ROOT=%~dp0.."
-for /f "usebackq delims=" %%i in (`wsl.exe -d Ubuntu -- wslpath -a "%ROOT%"`) do set "WROOT=%%i"
+for %%i in ("%ROOT%") do set "ROOT=%%~fi"
+set "ROOTFWD=%ROOT:\=/%"
+set "WROOT="
+for /f "usebackq delims=" %%i in (`wsl.exe -d Ubuntu -- wslpath -a "%ROOTFWD%" 2^>nul`) do set "WROOT=%%i"
 if "%WROOT%"=="" (
     echo ERROR: could not resolve the WSL path of the project.
     exit /b 1
@@ -14,4 +17,4 @@ if errorlevel 1 (
     exit /b 1
 )
 echo BUILD OK: build\out\RopaOS.iso
-endlocal
+exit /b 0

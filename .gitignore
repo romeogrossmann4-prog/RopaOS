@@ -2,6 +2,7 @@
 /build/
 /tests/results/*.log
 /tests/results/*.png
+!/tests/results/prototype-qemu-boot-passing.log
 
 # Build caches
 __pycache__/

@@ -31,8 +31,11 @@
 
 #define ROPAOS_VERSION "0.1.0-dev"
 #define ROPAOS_BUILD_NAME "prototype"
+#define MAX_MOUNT_LOG 12
 
 static volatile sig_atomic_t g_poweroff = 0;
+static char g_mount_log[MAX_MOUNT_LOG][96];
+static int g_mount_log_count = 0;
 
 static void on_signal(int sig)
 {
@@ -73,22 +76,36 @@ static int ensure_dir(const char *path)
     if (mkdir(path, 0755) == 0 || errno == EEXIST) {
         return 0;
     }
-    printf("[ FAIL ] mkdir %s: %s\n", path, strerror(errno));
     return -1;
+}
+
+/* Messages are queued until the console is reopened, so nothing is lost. */
+static void queue_mount_log(const char *line)
+{
+    if (g_mount_log_count < MAX_MOUNT_LOG) {
+        snprintf(g_mount_log[g_mount_log_count], sizeof(g_mount_log[0]), "%s", line);
+        g_mount_log_count++;
+    }
 }
 
 static int mount_one(const char *source, const char *target, const char *fstype,
                      unsigned long flags)
 {
+    char line[96];
+
     if (mount(source, target, fstype, flags, NULL) != 0) {
         if (errno == EBUSY) {
-            printf("[  OK  ] %s already mounted on %s\n", fstype, target);
+            snprintf(line, sizeof(line), "[  OK  ] %s already mounted on %s", fstype, target);
+            queue_mount_log(line);
             return 0;
         }
-        printf("[ WARN ] mount %s on %s failed: %s\n", fstype, target, strerror(errno));
+        snprintf(line, sizeof(line), "[ WARN ] mount %s on %s failed: %s",
+                 fstype, target, strerror(errno));
+        queue_mount_log(line);
         return -1;
     }
-    printf("[  OK  ] Mounted %s on %s\n", fstype, target);
+    snprintf(line, sizeof(line), "[  OK  ] Mounted %s on %s", fstype, target);
+    queue_mount_log(line);
     return 0;
 }
 
@@ -233,12 +250,52 @@ static void print_banner(void)
            ROPAOS_VERSION, ROPAOS_BUILD_NAME);
 }
 
+/* Run a non-interactive BusyBox shell command to prove the userland works. */
+static int run_shell_smoke_test(void)
+{
+    pid_t pid = fork();
+    int status = 0;
+
+    if (pid < 0) {
+        printf("[ FAIL ] shell smoke test fork: %s\n", strerror(errno));
+        return -1;
+    }
+    if (pid == 0) {
+        int devnull = open("/dev/null", O_RDONLY);
+        if (devnull >= 0)
+            dup2(devnull, STDIN_FILENO);
+        execl("/bin/sh", "sh", "-c",
+              "echo ROPAOS_SHELL_OK; cat /etc/ropos-release", (char *)NULL);
+        _exit(127);
+    }
+    for (;;) {
+        pid_t r = waitpid(pid, &status, 0);
+        if (r == pid)
+            break;
+        if (r < 0 && errno == EINTR) {
+            if (g_poweroff)
+                ropa_poweroff();
+            continue;
+        }
+        break;
+    }
+    if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
+        puts("[  OK  ] Shell smoke test passed");
+        puts("ROPAOS_SHELL_TEST_OK");
+        return 0;
+    }
+    printf("[ FAIL ] Shell smoke test failed (status 0x%x)\n", (unsigned)status);
+    puts("ROPAOS_SHELL_TEST_FAILED");
+    return -1;
+}
+
 int main(void)
 {
     struct sigaction sa;
     char cmdline[512] = "";
     int failures;
     int console_fd;
+    int i;
 
     memset(&sa, 0, sizeof(sa));
     sa.sa_handler = on_signal;
@@ -247,12 +304,6 @@ int main(void)
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGUSR1, &sa, NULL);
     sigaction(SIGUSR2, &sa, NULL);
-
-    setvbuf(stdout, NULL, _IONBF, 0);
-    setvbuf(stderr, NULL, _IONBF, 0);
-
-    print_banner();
-    printf("[ ropa-init ] RopaOS early userspace starting as PID %d\n", (int)getpid());
 
     /* Core filesystems. Order matters: /proc first, /dev before console reopen. */
     ensure_dir("/proc");
@@ -270,7 +321,9 @@ int main(void)
     ensure_dir("/tmp");
     mount_one("tmpfs", "/tmp", "tmpfs", MS_NOSUID | MS_NODEV);
 
-    /* Reopen the console on the real /dev/console (serial or virtual terminal). */
+    /* Reopen the console on the real /dev/console before printing anything.
+     * The stdio inherited from the kernel did not reach the serial console,
+     * so all user-visible output starts after this point. */
     console_fd = open("/dev/console", O_RDWR | O_CLOEXEC);
     if (console_fd >= 0) {
         dup2(console_fd, STDIN_FILENO);
@@ -279,6 +332,13 @@ int main(void)
         if (console_fd > STDERR_FILENO)
             close(console_fd);
     }
+    setvbuf(stdout, NULL, _IONBF, 0);
+    setvbuf(stderr, NULL, _IONBF, 0);
+
+    print_banner();
+    printf("[ ropa-init ] RopaOS early userspace starting as PID %d\n", (int)getpid());
+    for (i = 0; i < g_mount_log_count; i++)
+        puts(g_mount_log[i]);
 
     if (sethostname("ropos", 5) != 0)
         printf("[ WARN ] sethostname failed: %s\n", strerror(errno));
@@ -311,6 +371,9 @@ int main(void)
         puts("ROPAOS_BOOT_FAILED");
     }
 
+    if (failures == 0)
+        (void)run_shell_smoke_test();
+
     if (strstr(cmdline, "ropos.selftest=1") != NULL) {
         puts(failures == 0 ? "ROPAOS_SELFTEST=PASS" : "ROPAOS_SELFTEST=FAIL");
         ropa_poweroff();
@@ -318,6 +381,8 @@ int main(void)
 
     printf("\nStarting console shell. Type 'exit' or 'poweroff -f' to power off.\n\n");
     puts("ROPAOS_SHELL_READY");
+    /* Short pause so a serial test client can attach before the shell reads. */
+    sleep(1);
 
     for (;;) {
         pid_t pid = fork();
@@ -329,11 +394,13 @@ int main(void)
             continue;
         }
         if (pid == 0) {
+            /* Shell keeps the console stdio set up above. No controlling TTY is
+             * assigned yet; full job control arrives with the real session
+             * manager in a later stage. */
             execl("/bin/sh", "sh", "-i", (char *)NULL);
             perror("exec /bin/sh");
             _exit(127);
         }
-
         for (;;) {
             pid_t r = waitpid(pid, &status, 0);
             if (r == pid)

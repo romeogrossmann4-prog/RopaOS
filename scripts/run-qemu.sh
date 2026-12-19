@@ -17,7 +17,9 @@ done
 [ -n "$OVMF_CODE" ] || { echo "ERROR: OVMF firmware not found (install package ovmf)." >&2; exit 1; }
 
 OVMF_VARS_SRC="${OVMF_CODE/OVMF_CODE/OVMF_VARS}"
-OVMF_VARS="$BUILD/out/OVMF_VARS.fd"
+# Keep the pflash variable store on WSL-local storage: OVMF does not boot
+# correctly when the variable image is on the Windows-mounted folder.
+OVMF_VARS="/tmp/ropas-ovmf-vars.fd"
 if [ "$OVMF_CODE" = "/usr/share/ovmf/OVMF.fd" ]; then
     VARS_ARG=()
 else

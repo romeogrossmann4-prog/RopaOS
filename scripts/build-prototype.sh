@@ -18,8 +18,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 BUILD="$ROOT/build"
 DL="$BUILD/dl"
-KSRC="$BUILD/kernel/linux-6.18.68"
-KOUT="$BUILD/kernel/out"
+# Heavy kernel source/build cache lives on the WSL ext4 filesystem for speed.
+# Deliverables and logs are copied into the project folder ($ROOT/build).
+CACHE="${ROPAS_BUILD_CACHE:-/root/.cache/ropos-build}"
+KSRC="$CACHE/linux-6.18.68"
+KOUT="$CACHE/out"
 STAGE="$BUILD/initramfs"
 INITRAMFS_CPIO="$BUILD/initramfs.cpio"
 ISO_ROOT="$BUILD/iso-root"
@@ -47,7 +50,7 @@ BUSYBOX_BIN="$(command -v busybox || true)"
 [ -n "$BUSYBOX_BIN" ] || fail "busybox not found (install busybox-static)"
 [ "$(id -u)" = "0" ] || fail "run this build as root (WSL: wsl -d Ubuntu -u root) so initramfs files are owned by root"
 
-mkdir -p "$DL" "$OUT" "$BUILD/kernel"
+mkdir -p "$DL" "$OUT" "$BUILD/kernel" "$CACHE"
 
 log "Step 1/6: verify Linux kernel source (${KERNEL_VERSION})"
 if [ ! -f "$TARBALL" ]; then
@@ -60,8 +63,11 @@ if [ "$ACTUAL_SHA256" != "$KERNEL_SHA256" ]; then
 fi
 echo "    SHA-256 OK: $ACTUAL_SHA256"
 
+CACHE_TARBALL="$CACHE/linux-${KERNEL_VERSION}.tar.xz"
 if [ ! -d "$KSRC" ]; then
-    tar -C "$BUILD/kernel" -xf "$TARBALL"
+    echo "    Extracting kernel source to build cache $CACHE"
+    [ -f "$CACHE_TARBALL" ] || cp "$TARBALL" "$CACHE_TARBALL"
+    tar -C "$CACHE" -xf "$CACHE_TARBALL"
 fi
 
 log "Step 2/6: build ropa-init (static C)"
@@ -98,11 +104,14 @@ GAMING WITHOUT LIMITS.
 EOF
 
 # Deterministic archive: root entry "." first, then all paths in C-locale order.
+# Both the file list and cpio must run inside $STAGE.
 (
     cd "$STAGE"
-    printf '.\n'
-    find . -mindepth 1 -printf '%P\n' | LC_ALL=C sort
-) | cpio -o -H newc --owner=0:0 --quiet > "$INITRAMFS_CPIO"
+    {
+        printf '.\n'
+        find . -mindepth 1 -printf '%P\n' | LC_ALL=C sort
+    } | cpio -o -H newc --owner=0:0 --quiet > "$INITRAMFS_CPIO"
+)
 ls -lh "$INITRAMFS_CPIO"
 
 log "Step 4/6: configure and build the RopaOS prototype kernel"
@@ -133,22 +142,29 @@ if ! make -C "$KSRC" O="$KOUT" ARCH=x86_64 -j"$NPROC" bzImage > "$BUILD/kernel/b
     tail -n 40 "$BUILD/kernel/build.log"
     fail "kernel build failed (see build/kernel/build.log)"
 fi
-BZIMAGE="$KOUT/arch/x86_64/boot/bzImage"
-[ -f "$BZIMAGE" ] || fail "bzImage not found at $BZIMAGE"
+cp "$BUILD/kernel/build.log" "$BUILD/kernel-build.log" 2>/dev/null || true
+BZIMAGE_CACHE="$KOUT/arch/x86_64/boot/bzImage"
+[ -f "$BZIMAGE_CACHE" ] || fail "bzImage not found at $BZIMAGE_CACHE"
+BZIMAGE="$BUILD/bzImage"
+cp "$BZIMAGE_CACHE" "$BZIMAGE"
 ls -lh "$BZIMAGE"
 
 log "Step 5/6: create UEFI ESP image (kernel EFI stub as BOOTX64.EFI)"
 rm -f "$ESP_IMG"
+# 24 MB FAT16 ESP:
+#  - EDK2/OVMF rejects FAT32 images below the FAT32 cluster minimum (~33 MB)
+#  - El Torito stores the boot image size in 16-bit 512-byte sectors (max 32 MB),
+#    so a 64 MB image overflows the field to 0 and no longer boots.
+# A 24 MB FAT16 image stays below both limits and OVMF reads it correctly.
 dd if=/dev/zero of="$ESP_IMG" bs=1M count=24 status=none
-mkfs.vfat -F 32 -n ROPAESP "$ESP_IMG" >/dev/null
+mkfs.vfat -F 16 -n ROPAESP "$ESP_IMG" >/dev/null
 mmd -i "$ESP_IMG" ::/EFI ::/EFI/BOOT
 mcopy -i "$ESP_IMG" "$BZIMAGE" ::/EFI/BOOT/BOOTX64.EFI
 
 log "Step 6/6: create bootable UEFI ISO"
 rm -rf "$ISO_ROOT"
-mkdir -p "$ISO_ROOT/EFI" "$ISO_ROOT/boot"
+mkdir -p "$ISO_ROOT/EFI"
 cp "$ESP_IMG" "$ISO_ROOT/EFI/efiboot.img"
-cp "$ESP_IMG" "$ISO_ROOT/boot/efiboot.img"
 cat > "$ISO_ROOT/ROPAOS.txt" <<EOF
 RopaOS 0.1.0-dev prototype
 GAMING WITHOUT LIMITS.

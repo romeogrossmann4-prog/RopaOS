@@ -43,17 +43,29 @@ wsl.exe -d Ubuntu -u root -- bash -lc "cd '$WROOT' && ./scripts/build-prototype.
 2. Compiles `init/ropa-init.c` as a static binary (`-Os -static -Wall -Wextra -Werror`).
 3. Builds the initramfs stage (`build/initramfs`) from `ropa-init`, static BusyBox and applet links, `/etc/ropos-release`, hostname and motd. Packs a deterministic `newc` cpio archive.
 4. Configures the kernel: `make tinyconfig` + `kernel/configs/ropos_proto.config` + `INITRAMFS_SOURCE` = the cpio archive. Checks critical symbols, builds `bzImage` with `-j$(nproc)`.
-5. Creates a 24 MB FAT32 ESP image with the kernel as `EFI/BOOT/BOOTX64.EFI`.
+5. Creates a 24 MB **FAT16** ESP image with the kernel as `EFI/BOOT/BOOTX64.EFI`.
 6. Builds `build/out/RopaOS.iso` with xorriso (El Torito EFI boot from the ESP image, hybrid GPT for USB), writes `RopaOS.iso.sha256` and `BUILD-MANIFEST.txt`.
+
+OVMF/El Torito notes (learned during Stage 2):
+
+- Use FAT16 (24 MB) for the ESP image. EDK2/OVMF rejects FAT32 images below the FAT32 cluster minimum (~33 MB), and El Torito stores the boot-image sector count in 16 bits of 512-byte sectors (max 32 MB), so a larger image overflows the field to 0 and does not boot.
+- The OVMF pflash variable store (`OVMF_VARS_4M.fd` copy) must be on WSL-local storage (`/tmp/ropas-ovmf-vars.fd`). With the variable image on `/mnt/c`, OVMF does not boot.
+- The automated test runs QEMU in the foreground with `-serial file:` and stdin from `/dev/null`. It does not wrap QEMU in GNU `timeout` in a background job (OVMF stalled in that setup).
+
+### Build cache
+
+The Linux kernel source tree and object files are large and contain many small files. They are kept in the WSL ext4 filesystem at `/root/.cache/ropos-build` (override with `ROPAS_BUILD_CACHE`) for build speed. This cache stays on the local computer. Project deliverables, logs and the ISO are always written into the project `build/` folder. Deleting the cache is safe; the next build extracts and compiles again.
 
 ### Outputs (in `build/out/`)
 
 | File | Description |
 |---|---|
-| `RopaOS.iso` | Bootable UEFI prototype ISO |
+| `RopaOS.iso` | Bootable UEFI prototype ISO (25 MB) |
 | `RopaOS.iso.sha256` | SHA-256 checksum |
 | `BUILD-MANIFEST.txt` | Versions, hashes, toolchain and build date |
-| `qemu.exit`, `OVMF_VARS.fd` | Created by the QEMU test |
+| `qemu.exit`, `qemu-stdout.log` | Created by the QEMU test |
+
+On a passed boot test, the ISO is copied to `build/known-good/RopaOS.iso` and the serial log to `tests/results/prototype-qemu-boot-passing.log`.
 
 Build log: `build/build-prototype.log`; kernel log: `build/kernel/build.log`; ISO tool log: `build/iso.log`.
 
@@ -69,23 +81,28 @@ wsl.exe -d Ubuntu -u root -- bash scripts/run-qemu.sh
 
 Windows wrappers: `scripts\test-boot.cmd`, `scripts\test-boot.ps1`.
 
-The automated test writes `tests/results/prototype-qemu-boot.log` and checks for:
+The automated test boots QEMU in the foreground with `-serial file:/tmp/ropas-qemu-boot.log` and stdin from `/dev/null`. `ropa-init` runs its self-checks and a shell smoke test (`sh -c 'echo ROPAOS_SHELL_OK; cat /etc/ropos-release'`). The interactive shell then reads EOF and exits, and `ropa-init` powers the guest off through ACPI. The script writes `tests/results/prototype-qemu-boot.log` and checks for:
 
 - `RopaOS 0.1.0-dev` banner
-- `Linux version 6.18.68`
+- `Linux version 6.18.68` kernel
 - `ROPAOS_BOOT_OK` (init self-checks)
-- `ROPAOS_SHELL_READY` and `ROPAOS_SHELL_OK` (shell executes commands)
-- `ID=ropos` (release file viewable)
+- `ROPAOS_SHELL_TEST_OK` (shell executed the smoke test)
+- `ID=ropos` (release file readable from the shell)
+- `ROPAOS_SHELL_READY` (interactive console shell started)
+- `reboot: Power down` and QEMU exit code 0 (clean ACPI power-off)
 
-On success it copies the ISO and log to `build/known-good/` and `tests/results/prototype-qemu-boot-passing.log`.
+On success it copies the ISO to `build/known-good/` and the log to `tests/results/prototype-qemu-boot-passing.log`.
 
 ## Prototype limitations (not bugs, not yet implemented)
 
 - No graphical output yet: serial console only (kernel has no framebuffer/VT/GPU drivers in the small prototype config).
 - No boot menu: the kernel is started directly as `BOOTX64.EFI`; cmdline is built into the kernel (`CONFIG_CMDLINE_OVERRIDE`).
+- Kernel networking is disabled in the prototype config.
 - No disk access to root, no installer, no desktop, no store, no updates.
 - BusyBox is taken from the WSL bootstrap package for this prototype only.
 - Secure Boot is not enabled for the prototype; OVMF boots unsigned code in Setup Mode.
+- The interactive shell has no controlling TTY (job control off) in the prototype.
+- Kernel source GPG signature verification is still to be added (SHA-256 is verified).
 
 ## Planned full build pipeline (later stages)
 
