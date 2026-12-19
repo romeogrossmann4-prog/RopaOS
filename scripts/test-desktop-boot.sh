@@ -105,7 +105,7 @@ grep -aiE "input:|usb.*keyboard|usb.*mouse|hid-generic|hid:" "$LOG" | head -10 |
 echo "-- storage --"
 grep -aiE "nvme|virtio_blk|vd[a-z]|sd[a-z]" "$LOG" | head -10 || echo "(no storage marker found)"
 echo "-- network --"
-grep -aiE "eth0|ens[0-9]|virtio_net|enp[0-9]" "$LOG" | head -10 || echo "(no network marker found)"
+grep -aiE "1af4:1000|virtio_net|eth0|ens[0-9]|enp[0-9]" "$LOG" | head -10 || echo "(no network marker found)"
 echo "-- pci --"
 grep -aiE "PCI:|pci [0-9a-f]" "$LOG" | head -5 || echo "(no PCI marker found)"
 

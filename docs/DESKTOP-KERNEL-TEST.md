@@ -62,7 +62,12 @@ Serial log: `tests/results/desktop-kernel-qemu.log`. All basic markers PASS:
 - Input: AT keyboard, PS/2 mouse, USB HID keyboard/mouse all registered.
 - Storage: NVMe controller detected, nvme0n1 and sr0 present.
 - PCI: host bridge, GPU, USB controller, NVMe, virtio-net all enumerated.
-- Network: virtio-net PCI device present (1af4:1000) but the driver did not bind in this configuration. Needs further investigation.
+- Network: virtio-net PCI device present (1af4:1000). Driver binding confirmed:
+  virtio_pci probe of the device returned 0 and virtio_net probe of virtio0
+  returned 0 (verified via direct -kernel boot with initcall_debug at loglevel 8).
+  The earlier "driver did not bind" note was a false negative: virtio_net uses
+  pr_debug (level 7) which is compiled out at the default console loglevel,
+  so no "virtio_net" string appears in the default-level log. Binding is real.
 
 ## 7. PID 1 architecture decision
 
@@ -74,6 +79,24 @@ Selected approach: `ropa-init` is the initramfs PID 1 only. It mounts early file
 - amdgpu.ko present.
 - Firmware requirement: linux-firmware amdgpu blobs must be in `/lib/firmware/amdgpu/` on the root filesystem.
 - Physical hardware test procedure (future): boot desktop ISO on the reference Ryzen 5 5600 / RX 6600 machine, check `dmesg` for amdgpu initialization, verify `/dev/dri/card*` and firmware load. Not tested yet.
+
+## 9. Virtio network binding: root cause and fix
+
+Root cause: CONFIG_VIRTIO_NET=y was already set; the driver was built-in and
+bound successfully (probe returned 0). The "did not bind" conclusion was a
+false negative caused by the default console loglevel hiding pr_debug
+messages from virtio_net.c. No kernel config change is required.
+
+Fix applied:
+- scripts/test-desktop-boot.sh: network marker grep now also matches the PCI
+  device ID "1af4:1000", which is logged at the default level, so the test
+  detects the virtio-net device without relying on debug-level messages.
+- docs/DESKTOP-KERNEL-TEST.md: updated to reflect confirmed binding.
+
+Binding evidence: direct -kernel boot with initcall_debug + loglevel=8;
+"probe of 0000:00:02.0 returned 0" (virtio_pci) and "probe of virtio0
+returned 0" (virtio_net). DHCP/routing/DNS/connectivity were not tested:
+the minimal initramfs has no DHCP client or resolver.
 
 ## 9. Remaining issues
 
