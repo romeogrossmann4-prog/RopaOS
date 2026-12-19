@@ -1,6 +1,7 @@
 # RopaOS automated QEMU/OVMF boot test wrapper for Windows PowerShell.
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+if ($env:WSLENV) { $env:WSLENV = "ROPAOS_BUILD_CACHE/p:ROPAOS_QEMU_MEM:ROPAOS_QEMU_SMP:ROPAOS_TEST_TIMEOUT:ROPAOS_TEST_ATTEMPTS:$($env:WSLENV)" } else { $env:WSLENV = "ROPAOS_BUILD_CACHE/p:ROPAOS_QEMU_MEM:ROPAOS_QEMU_SMP:ROPAOS_TEST_TIMEOUT:ROPAOS_TEST_ATTEMPTS" }
 # Pass a forward-slash Windows path to wslpath (backslashes can be lost in transit).
 $win = $root -replace '\\', '/'
 $wroot = (& wsl.exe -d Ubuntu -- wslpath -a $win 2>$null | Select-Object -First 1)

@@ -1,7 +1,7 @@
 [2J[001;001H[=3h[2J[001;001H[2J[001;001H[8;042;160t[2J[001;001H[2J[001;001H[8;056;240t[2J[001;001HBdsDxe: loading Boot0002 "UEFI QEMU DVD-ROM QM00005 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0)
 BdsDxe: starting Boot0002 "UEFI QEMU DVD-ROM QM00005 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0)
-Linux version 6.18.68 (root@DESKTOP-MFCEIR2) (gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0, GNU ld (GNU Binutils for Ubuntu) 2.46) #8 SMP Sat Dec 19 14:09:14 CET 2026
-Command line: 
+Linux version 6.18.68 (root@DESKTOP-MFCEIR2) (gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0, GNU ld (GNU Binutils for Ubuntu) 2.46) #12 SMP Sat Dec 19 16:20:49 CET 2026
+Command line:
 x86 CPU feature dependency check failure: CPU0 has '18*32+31' enabled but '18*32+26' disabled. Kernel might be fine, but no guarantees.
 BIOS-provided physical RAM map:
 BIOS-e820: [mem 0x0000000000000000-0x000000000009ffff] usable
@@ -27,12 +27,12 @@ BIOS-e820: [mem 0x000000fd00000000-0x000000ffffffffff] reserved
 NX (Execute Disable) protection: active
 APIC: Static calls initialized
 efi: EFI v2.7 by Ubuntu distribution of EDK II
-efi: SMBIOS=0x3f985000 ACPI=0x3fb7e000 ACPI 2.0=0x3fb7e014 MEMATTR=0x3ea8d018 RNG=0x3fb73018 
+efi: SMBIOS=0x3f985000 ACPI=0x3fb7e000 ACPI 2.0=0x3fb7e014 MEMATTR=0x3ea99018 RNG=0x3fb73018
 random: crng init done
 efi: Remove mem142: MMIO range=[0xffc00000-0xffffffff] (4MB) from e820 map
 last_pfn = 0x3feec max_arch_pfn = 0x400000000
 x86/PAT: PAT support disabled because CONFIG_X86_PAT is disabled in the kernel.
-x86/PAT: Configuration [0-7]: WB  WT  UC- UC  WB  WT  UC- UC  
+x86/PAT: Configuration [0-7]: WB  WT  UC- UC  WB  WT  UC- UC
 Using GB pages for direct mapping
 Secure boot disabled
 ACPI: Early table checksum verification disabled
@@ -120,9 +120,9 @@ APIC: Switch to symmetric I/O mode setup
 ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
 tsc: Unable to calibrate against PIT
 tsc: using HPET reference calibration
-tsc: Detected 3498.506 MHz processor
-clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x326dcda412c, max_idle_ns: 440795215152 ns
-Calibrating delay loop (skipped), value calculated using timer frequency.. 6997.01 BogoMIPS (lpj=13994024)
+tsc: Detected 3499.744 MHz processor
+clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x32725f2639a, max_idle_ns: 440795297064 ns
+Calibrating delay loop (skipped), value calculated using timer frequency.. 6999.48 BogoMIPS (lpj=13998976)
 Last level iTLB entries: 4KB 512, 2MB 255, 4MB 127
 Last level dTLB entries: 4KB 512, 2MB 255, 4MB 127, 1GB 0
 mitigations: Enabled attack vectors: SMT mitigations: off
@@ -157,8 +157,8 @@ smp: Bringing up secondary CPUs ...
 smpboot: x86: Booting SMP configuration:
 .... node  #0, CPUs:      #1
 smp: Brought up 1 node, 2 CPUs
-smpboot: Total of 2 processors activated (14293.48 BogoMIPS)
-Memory: 969548K/1042188K available (5325K kernel code, 828K rwdata, 1260K rodata, 2264K init, 988K bss, 71004K reserved, 0K cma-reserved)
+smpboot: Total of 2 processors activated (14250.68 BogoMIPS)
+Memory: 969300K/1042188K available (5346K kernel code, 828K rwdata, 1264K rodata, 2264K init, 988K bss, 71004K reserved, 0K cma-reserved)
 devtmpfs: initialized
 futex hash table entries: 512 (32768 bytes on 1 NUMA nodes, total 32 KiB, linear).
 thermal_sys: Registered thermal governor 'step_wise'
@@ -248,7 +248,7 @@ Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
 ACPI: \_SB_.GSIA: Enabled at IRQ 16
 ahci 0000:00:1f.2: AHCI vers 0001.0000, 32 command slots, 1.5 Gbps, SATA mode
 ahci 0000:00:1f.2: 6/6 ports implemented (port mask 0x3f)
-ahci 0000:00:1f.2: flags: 64bit ncq only 
+ahci 0000:00:1f.2: flags: 64bit ncq only
 scsi host0: ahci
 scsi host1: ahci
 scsi host2: ahci
@@ -266,23 +266,23 @@ serio: i8042 KBD port at 0x60,0x64 irq 1
 serio: i8042 AUX port at 0x60,0x64 irq 12
 amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
 IPI shorthand broadcast: enabled
-sched_clock: Marking stable (592953211, -37846631)->(590644216, -35537636)
-Warning: unable to open an initial console.
+sched_clock: Marking stable (704641581, -40611576)->(710576579, -46546574)
 input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input1
+Warning: unable to open an initial console.
 ata1: SATA link down (SStatus 0 SControl 300)
 ata2: SATA link down (SStatus 0 SControl 300)
-ata6: SATA link down (SStatus 0 SControl 300)
-ata4: SATA link down (SStatus 0 SControl 300)
 ata5: SATA link down (SStatus 0 SControl 300)
+ata4: SATA link down (SStatus 0 SControl 300)
 ata3: SATA link up 1.5 Gbps (SStatus 113 SControl 300)
 ata3.00: ATAPI: QEMU DVD-ROM, 2.5+, max UDMA/100
 ata3.00: applying bridge limits
+ata6: SATA link down (SStatus 0 SControl 300)
 ata3.00: configured for UDMA/100
 scsi 2:0:0:0: CD-ROM            QEMU     QEMU DVD-ROM     2.5+ PQ: 0 ANSI: 5
 Freeing unused kernel image (initmem) memory: 2264K
 Write protecting the kernel read-only data: 8192k
-Freeing unused kernel image (text/rodata gap) memory: 816K
-Freeing unused kernel image (rodata/data gap) memory: 788K
+Freeing unused kernel image (text/rodata gap) memory: 796K
+Freeing unused kernel image (rodata/data gap) memory: 784K
 Run /init as init process
 
       ____              ___  ____
@@ -330,8 +330,8 @@ Starting console shell. Type 'exit' or 'poweroff -f' to power off.
 
 ROPAOS_SHELL_READY
 input: ImExPS/2 Generic Explorer Mouse as /devices/platform/i8042/serio1/input/input3
-tsc: Refined TSC clocksource calibration: 3500.042 MHz
-clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x327378a0298, max_idle_ns: 440795319412 ns
+tsc: Refined TSC clocksource calibration: 3500.045 MHz
+clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x32737b1c7d7, max_idle_ns: 440795237498 ns
 clocksource: Switched to clocksource tsc
 
 
@@ -339,7 +339,7 @@ BusyBox v1.37.0 (Ubuntu 1:1.37.0-7ubuntu1) built-in shell (ash)
 Enter 'help' for a list of built-in commands.
 
 sh: can't access tty; job control turned off
-ropa:/# 
+ropa:/#
 [ ropa-init ] Shell exited.
 
 [ ropa-init ] Powering off.

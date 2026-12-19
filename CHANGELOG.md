@@ -14,7 +14,16 @@ Format follows Keep a Changelog. Version numbers use SemVer for RopaOS releases.
 - `init/ropa-init.c`: RopaOS PID 1 prototype (mounts proc/sysfs/devtmpfs/devpts/tmpfs, reopens console, hardware summary from /proc and /sys, boot self-checks, shell smoke test, interactive BusyBox shell, ACPI power-off).
 - `kernel/configs/ropos_proto.config`: minimal RopaOS prototype kernel config (x86-64 SMP, EFI stub, serial console, ACPI, PCI, SATA/AHCI/NVMe/virtio block, ext4/iso9660/vfat, DEVTMFS, built-in initramfs). Networking deliberately disabled at this stage.
 - QEMU/OVMF test scripts: `scripts/run-qemu.sh` (interactive), `scripts/test-boot.sh` (automated, marker checks, known-good copy), plus Windows CMD/PowerShell wrappers `scripts/build-prototype.cmd/.ps1` and `scripts/test-boot.cmd/.ps1`.
-- Verified UEFI boot: `RopaOS.iso` (25 MB, SHA-256 `66404a15f64155f85931003ed60cbdc9e1ca0c8833594792a96777ca085daf59`), serial log in `tests/results/prototype-qemu-boot-passing.log`.
+- Verified UEFI boot: `RopaOS.iso` (25 MB, SHA-256 `b333e1e2dcc31430966ce20002f568989e55086368a6fb959a498d55b7ad1b38`), serial log in `tests/results/prototype-qemu-boot-passing.log`.
+
+### Changed (Stage 2 review cleanup)
+- `init/ropa-init.c`: early mounts use a static table and one `mount_fs` helper, duplicated wait loops use one `wait_for_child` helper, empty-file reads are guarded, `ropa_poweroff` is marked noreturn. Output and boot markers unchanged.
+- Shared QEMU/OVMF helpers moved to `scripts/qemu-env.sh` and used by `run-qemu.sh` and `test-boot.sh`; removed unused `scripts/wsl-env.sh`.
+- `test-boot.sh`: reads the kernel version from `BUILD-MANIFEST.txt`, prints QEMU output on failure, and retries the intermittent WSL2/KVM OVMF firmware startup stall (`ROPAOS_TEST_ATTEMPTS`, KVM attempts capped at 30 s).
+- `build-prototype.sh`: downloads to a `.part` file, removes partial kernel trees before extraction, runs `merge_config.sh` inside the cache directory, checks more critical kernel symbols and required tools.
+- Kernel config: added `CONFIG_SHMEM=y` so `CONFIG_TMPFS=y` survives `olddefconfig`.
+- `test-boot.sh`: uses `ROPAOS_QEMU_MEM` and `ROPAOS_QEMU_SMP`, preserves serial and QEMU output for every attempt, validates required tools, and propagates the known `ROPAOS_` variables through the Windows wrappers via `WSLENV`.
+- Environment variables use the `ROPAOS_` prefix: `ROPAOS_BUILD_CACHE`, `ROPAOS_QEMU_MEM`, `ROPAOS_QEMU_SMP`, `ROPAOS_TEST_TIMEOUT`, `ROPAOS_TEST_ATTEMPTS`.
 
 ### Decided
 - ADR-0001: base on upstream Linux 6.18 LTS built from source, not a custom kernel (custom kernel stays a research objective).
@@ -50,5 +59,6 @@ Hardware summary printed by `ropa-init` in QEMU: AMD Ryzen 5 5600 (2 logical CPU
 - Kernel networking disabled.
 - BusyBox from the Ubuntu bootstrap package (prototype only).
 - Kernel GPG signature not yet checked automatically (SHA-256 verified against kernel.org `sha256sums.asc`).
-- `test-boot.cmd` and `test-boot.ps1` were verified from CMD and PowerShell (all 8 checks passed). `build-prototype.cmd` / `.ps1` use the same path conversion but were not executed; builds were run with `build-prototype.sh` in WSL.
+- All Windows wrappers were verified: `build-prototype.cmd`, `build-prototype.ps1`, `test-boot.cmd` and `test-boot.ps1` exited 0 from CMD and PowerShell. `build-prototype.sh` and `test-boot.sh` were also run directly in WSL.
+- OVMF under WSL2/KVM intermittently stalls during firmware startup before the kernel starts; `test-boot.sh` retries that case automatically.
 - Physical hardware (reference Ryzen 5 5600 + RX 6600) and USB boot are untested.

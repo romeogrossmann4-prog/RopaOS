@@ -16,22 +16,22 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
+KERNEL_VERSION="6.18.68"
+KERNEL_URL="https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${KERNEL_VERSION}.tar.xz"
+KERNEL_SHA256="9d7f704852de64d324b3583de3c639762895dfb4a00ef788a7109ac6591e340b"
+
 BUILD="$ROOT/build"
 DL="$BUILD/dl"
 # Heavy kernel source/build cache lives on the WSL ext4 filesystem for speed.
 # Deliverables and logs are copied into the project folder ($ROOT/build).
-CACHE="${ROPAS_BUILD_CACHE:-/root/.cache/ropos-build}"
-KSRC="$CACHE/linux-6.18.68"
+CACHE="${ROPAOS_BUILD_CACHE:-/root/.cache/ropos-build}"
+KSRC="$CACHE/linux-${KERNEL_VERSION}"
 KOUT="$CACHE/out"
 STAGE="$BUILD/initramfs"
 INITRAMFS_CPIO="$BUILD/initramfs.cpio"
 ISO_ROOT="$BUILD/iso-root"
 ESP_IMG="$BUILD/esp.img"
 OUT="$BUILD/out"
-
-KERNEL_VERSION="6.18.68"
-KERNEL_URL="https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${KERNEL_VERSION}.tar.xz"
-KERNEL_SHA256="9d7f704852de64d324b3583de3c639762895dfb4a00ef788a7109ac6591e340b"
 TARBALL="$DL/linux-${KERNEL_VERSION}.tar.xz"
 NPROC="$(nproc)"
 
@@ -42,7 +42,7 @@ need() {
     command -v "$1" >/dev/null 2>&1 || fail "required tool not found: $1"
 }
 
-for tool in gcc make flex bison bc cpio xz sha256sum xorriso mkfs.vfat mmd mcopy find; do
+for tool in gcc make flex bison bc cpio xz tar curl install find sha256sum xorriso mkfs.vfat mmd mcopy; do
     need "$tool"
 done
 
@@ -54,7 +54,7 @@ mkdir -p "$DL" "$OUT" "$BUILD/kernel" "$CACHE"
 
 log "Step 1/6: verify Linux kernel source (${KERNEL_VERSION})"
 if [ ! -f "$TARBALL" ]; then
-    curl -fL --retry 3 -o "$TARBALL.part" "$KERNEL_URL"
+    curl -fL --retry 3 -o "$TARBALL.part" "$KERNEL_URL" || fail "kernel download failed"
     mv "$TARBALL.part" "$TARBALL"
 fi
 ACTUAL_SHA256="$(sha256sum "$TARBALL" | cut -d' ' -f1)"
@@ -64,8 +64,10 @@ fi
 echo "    SHA-256 OK: $ACTUAL_SHA256"
 
 CACHE_TARBALL="$CACHE/linux-${KERNEL_VERSION}.tar.xz"
-if [ ! -d "$KSRC" ]; then
+if [ ! -f "$KSRC/Makefile" ]; then
     echo "    Extracting kernel source to build cache $CACHE"
+    # Remove a partial tree from an interrupted earlier extraction.
+    rm -rf "$KSRC"
     [ -f "$CACHE_TARBALL" ] || cp "$TARBALL" "$CACHE_TARBALL"
     tar -C "$CACHE" -xf "$CACHE_TARBALL"
 fi
@@ -74,7 +76,6 @@ log "Step 2/6: build ropa-init (static C)"
 INIT_OUT="$BUILD/ropa-init"
 gcc -std=c11 -Os -static -Wall -Wextra -Werror \
     -o "$INIT_OUT" "$ROOT/init/ropa-init.c"
-file "$INIT_OUT" || true
 ls -lh "$INIT_OUT"
 
 log "Step 3/6: assemble initramfs (ropa-init + BusyBox ${BUSYBOX_BIN})"
@@ -122,27 +123,38 @@ if [ ! -f "$KOUT/.config.ropo-base" ]; then
 fi
 # Start from a clean copy of the tinyconfig base each time so the result is deterministic.
 cp "$KOUT/.config.ropo-base" "$KOUT/.config"
-"$KSRC/scripts/kconfig/merge_config.sh" -O "$KOUT" -m "$KOUT/.config" "$ROOT/kernel/configs/ropos_proto.config" >/dev/null
+# merge_config.sh creates its temporary files in the current directory,
+# so run it inside $KOUT (local ext4 cache) instead of the caller's directory.
+(
+    cd "$KOUT"
+    "$KSRC/scripts/kconfig/merge_config.sh" -m .config "$ROOT/kernel/configs/ropos_proto.config" >/dev/null
+)
 "$KSRC/scripts/config" --file "$KOUT/.config" --set-str INITRAMFS_SOURCE "$INITRAMFS_CPIO"
 make -C "$KSRC" O="$KOUT" ARCH=x86_64 olddefconfig >/dev/null
 
 # Verify that the critical options survived dependency resolution.
 missing=0
-for sym in CONFIG_64BIT CONFIG_EFI CONFIG_EFI_STUB CONFIG_SERIAL_8250_CONSOLE CONFIG_DEVTMPFS \
-           CONFIG_BLK_DEV_INITRD CONFIG_INITRAMFS_SOURCE CONFIG_CMDLINE_OVERRIDE CONFIG_FUTEX; do
-    if ! grep -q "^${sym}=y" "$KOUT/.config" && ! grep -q "^${sym}=" "$KOUT/.config"; then
+for sym in CONFIG_64BIT CONFIG_SMP CONFIG_PRINTK CONFIG_PCI CONFIG_ACPI CONFIG_EFI CONFIG_EFI_STUB \
+           CONFIG_RELOCATABLE CONFIG_CMDLINE_BOOL CONFIG_CMDLINE_OVERRIDE CONFIG_TTY \
+           CONFIG_SERIAL_8250_CONSOLE CONFIG_BINFMT_ELF CONFIG_BINFMT_SCRIPT CONFIG_BLK_DEV_INITRD \
+           CONFIG_PROC_FS CONFIG_SYSFS CONFIG_TMPFS CONFIG_DEVTMPFS CONFIG_FUTEX CONFIG_MULTIUSER; do
+    if ! grep -q "^${sym}=y" "$KOUT/.config"; then
         echo "    ERROR: required kernel option missing: $sym"
         missing=1
     fi
 done
+grep -q '^CONFIG_INITRAMFS_SOURCE="' "$KOUT/.config" || {
+    echo "    ERROR: CONFIG_INITRAMFS_SOURCE missing"
+    missing=1
+}
 [ "$missing" = "0" ] || fail "kernel configuration incomplete"
 
+KERNEL_LOG="$BUILD/kernel/build.log"
 echo "    Building bzImage with -j$NPROC (log: build/kernel/build.log)"
-if ! make -C "$KSRC" O="$KOUT" ARCH=x86_64 -j"$NPROC" bzImage > "$BUILD/kernel/build.log" 2>&1; then
-    tail -n 40 "$BUILD/kernel/build.log"
+if ! make -C "$KSRC" O="$KOUT" ARCH=x86_64 -j"$NPROC" bzImage > "$KERNEL_LOG" 2>&1; then
+    tail -n 40 "$KERNEL_LOG"
     fail "kernel build failed (see build/kernel/build.log)"
 fi
-cp "$BUILD/kernel/build.log" "$BUILD/kernel-build.log" 2>/dev/null || true
 BZIMAGE_CACHE="$KOUT/arch/x86_64/boot/bzImage"
 [ -f "$BZIMAGE_CACHE" ] || fail "bzImage not found at $BZIMAGE_CACHE"
 BZIMAGE="$BUILD/bzImage"
@@ -200,7 +212,7 @@ log "Writing checksum and build manifest"
     echo "kernel_sha256=${KERNEL_SHA256}"
     echo "kernel_image_sha256=$(sha256sum "$BZIMAGE" | cut -d' ' -f1)"
     echo "ropa_init_sha256=$(sha256sum "$INIT_OUT" | cut -d' ' -f1)"
-    echo "busybox_version=$("$BUSYBOX_BIN" | head -1)"
+    echo "busybox_version=$("$BUSYBOX_BIN" 2>&1 | head -1)"
     echo "busybox_sha256=$(sha256sum "$BUSYBOX_BIN" | cut -d' ' -f1)"
     echo "gcc=$(gcc --version | head -1)"
     echo "ld=$(ld --version | head -1)"

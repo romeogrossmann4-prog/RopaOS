@@ -5,6 +5,7 @@ setlocal
 set "ROOT=%~dp0.."
 for %%i in ("%ROOT%") do set "ROOT=%%~fi"
 set "ROOTFWD=%ROOT:\=/%"
+if defined WSLENV (set "WSLENV=ROPAOS_BUILD_CACHE/p:ROPAOS_QEMU_MEM:ROPAOS_QEMU_SMP:ROPAOS_TEST_TIMEOUT:ROPAOS_TEST_ATTEMPTS:%WSLENV%") else (set "WSLENV=ROPAOS_BUILD_CACHE/p:ROPAOS_QEMU_MEM:ROPAOS_QEMU_SMP:ROPAOS_TEST_TIMEOUT:ROPAOS_TEST_ATTEMPTS")
 set "WROOT="
 for /f "usebackq delims=" %%i in (`wsl.exe -d Ubuntu -- wslpath -a "%ROOTFWD%" 2^>nul`) do set "WROOT=%%i"
 if "%WROOT%"=="" (

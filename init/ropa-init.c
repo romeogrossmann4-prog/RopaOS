@@ -5,7 +5,7 @@
  *   - mount core pseudo-filesystems (/proc, /sys, /dev, /run, /tmp, /dev/shm, /dev/pts)
  *   - set hostname and environment
  *   - print a hardware summary from /proc and /sys
- *   - run boot self-checks
+ *   - run boot self-checks and a shell smoke test
  *   - start an interactive console shell (BusyBox sh)
  *   - power off cleanly on shell exit or signal
  *
@@ -31,11 +31,27 @@
 
 #define ROPAOS_VERSION "0.1.0-dev"
 #define ROPAOS_BUILD_NAME "prototype"
-#define MAX_MOUNT_LOG 12
+#define ARRAY_LEN(a) (sizeof(a) / sizeof((a)[0]))
+
+struct fs_mount {
+    const char *source;
+    const char *target;
+    const char *fstype;
+    unsigned long flags;
+};
+
+/* Order matters: /proc first, /dev before the console is reopened. */
+static const struct fs_mount early_mounts[] = {
+    { "proc", "/proc", "proc", 0 },
+    { "sysfs", "/sys", "sysfs", 0 },
+    { "devtmpfs", "/dev", "devtmpfs", MS_NOSUID },
+    { "devpts", "/dev/pts", "devpts", MS_NOSUID | MS_NOEXEC },
+    { "tmpfs", "/dev/shm", "tmpfs", MS_NOSUID | MS_NODEV },
+    { "tmpfs", "/run", "tmpfs", MS_NOSUID | MS_NODEV },
+    { "tmpfs", "/tmp", "tmpfs", MS_NOSUID | MS_NODEV },
+};
 
 static volatile sig_atomic_t g_poweroff = 0;
-static char g_mount_log[MAX_MOUNT_LOG][96];
-static int g_mount_log_count = 0;
 
 static void on_signal(int sig)
 {
@@ -43,7 +59,7 @@ static void on_signal(int sig)
     g_poweroff = 1;
 }
 
-static void ropa_poweroff(void)
+static void __attribute__((noreturn)) ropa_poweroff(void)
 {
     puts("\n[ ropa-init ] Powering off.");
     fflush(stdout);
@@ -56,57 +72,51 @@ static void ropa_poweroff(void)
 
 static int read_text(const char *path, char *buf, size_t size)
 {
-    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    int fd;
     ssize_t n;
 
-    if (fd < 0) {
+    if (size == 0)
         return -1;
-    }
+    fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return -1;
     n = read(fd, buf, size - 1);
     close(fd);
-    if (n < 0) {
+    if (n < 0)
         return -1;
-    }
     buf[n] = '\0';
     return (int)n;
 }
 
-static int ensure_dir(const char *path)
+static void ensure_dir(const char *path)
 {
-    if (mkdir(path, 0755) == 0 || errno == EEXIST) {
+    /* EEXIST is fine. A real failure is reported by the following mount. */
+    (void)mkdir(path, 0755);
+}
+
+/* Returns 0 when mounted (EBUSY counts as already mounted), else the errno. */
+static int mount_fs(const struct fs_mount *m)
+{
+    if (mount(m->source, m->target, m->fstype, m->flags, NULL) == 0)
         return 0;
-    }
-    return -1;
+    return errno == EBUSY ? 0 : errno;
 }
 
-/* Messages are queued until the console is reopened, so nothing is lost. */
-static void queue_mount_log(const char *line)
+/* Wait for one child. Power off immediately if a shutdown signal arrives. */
+static int wait_for_child(pid_t pid, int *status)
 {
-    if (g_mount_log_count < MAX_MOUNT_LOG) {
-        snprintf(g_mount_log[g_mount_log_count], sizeof(g_mount_log[0]), "%s", line);
-        g_mount_log_count++;
-    }
-}
-
-static int mount_one(const char *source, const char *target, const char *fstype,
-                     unsigned long flags)
-{
-    char line[96];
-
-    if (mount(source, target, fstype, flags, NULL) != 0) {
-        if (errno == EBUSY) {
-            snprintf(line, sizeof(line), "[  OK  ] %s already mounted on %s", fstype, target);
-            queue_mount_log(line);
+    *status = -1;
+    for (;;) {
+        pid_t r = waitpid(pid, status, 0);
+        if (r == pid)
             return 0;
+        if (r < 0 && errno == EINTR) {
+            if (g_poweroff)
+                ropa_poweroff();
+            continue;
         }
-        snprintf(line, sizeof(line), "[ WARN ] mount %s on %s failed: %s",
-                 fstype, target, strerror(errno));
-        queue_mount_log(line);
         return -1;
     }
-    snprintf(line, sizeof(line), "[  OK  ] Mounted %s on %s", fstype, target);
-    queue_mount_log(line);
-    return 0;
 }
 
 static void print_cpu(void)
@@ -165,9 +175,8 @@ static int count_entries(const char *path)
     struct dirent *de;
     int count = 0;
 
-    if (d == NULL) {
+    if (d == NULL)
         return -1;
-    }
     while ((de = readdir(d)) != NULL) {
         if (de->d_name[0] != '.')
             count++;
@@ -213,8 +222,7 @@ static void print_pci(void)
 
 static int run_self_checks(void)
 {
-    int failed = 0;
-    struct {
+    static const struct {
         const char *name;
         const char *path;
         int mode;
@@ -224,9 +232,10 @@ static int run_self_checks(void)
         { "console device", "/dev/console", R_OK | W_OK },
         { "shell installed", "/bin/sh", X_OK },
     };
+    int failed = 0;
     size_t i;
 
-    for (i = 0; i < sizeof(checks) / sizeof(checks[0]); i++) {
+    for (i = 0; i < ARRAY_LEN(checks); i++) {
         if (access(checks[i].path, checks[i].mode) == 0) {
             printf("[  OK  ] %s\n", checks[i].name);
         } else {
@@ -254,32 +263,24 @@ static void print_banner(void)
 static int run_shell_smoke_test(void)
 {
     pid_t pid = fork();
-    int status = 0;
+    int status;
 
     if (pid < 0) {
         printf("[ FAIL ] shell smoke test fork: %s\n", strerror(errno));
         return -1;
     }
     if (pid == 0) {
-        int devnull = open("/dev/null", O_RDONLY);
-        if (devnull >= 0)
+        int devnull = open("/dev/null", O_RDONLY | O_CLOEXEC);
+        if (devnull >= 0) {
             dup2(devnull, STDIN_FILENO);
+            if (devnull > STDERR_FILENO)
+                close(devnull);
+        }
         execl("/bin/sh", "sh", "-c",
               "echo ROPAOS_SHELL_OK; cat /etc/ropos-release", (char *)NULL);
         _exit(127);
     }
-    for (;;) {
-        pid_t r = waitpid(pid, &status, 0);
-        if (r == pid)
-            break;
-        if (r < 0 && errno == EINTR) {
-            if (g_poweroff)
-                ropa_poweroff();
-            continue;
-        }
-        break;
-    }
-    if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
+    if (wait_for_child(pid, &status) == 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0) {
         puts("[  OK  ] Shell smoke test passed");
         puts("ROPAOS_SHELL_TEST_OK");
         return 0;
@@ -293,9 +294,10 @@ int main(void)
 {
     struct sigaction sa;
     char cmdline[512] = "";
+    int mount_err[ARRAY_LEN(early_mounts)];
     int failures;
     int console_fd;
-    int i;
+    size_t i;
 
     memset(&sa, 0, sizeof(sa));
     sa.sa_handler = on_signal;
@@ -305,21 +307,11 @@ int main(void)
     sigaction(SIGUSR1, &sa, NULL);
     sigaction(SIGUSR2, &sa, NULL);
 
-    /* Core filesystems. Order matters: /proc first, /dev before console reopen. */
-    ensure_dir("/proc");
-    mount_one("proc", "/proc", "proc", 0);
-    ensure_dir("/sys");
-    mount_one("sysfs", "/sys", "sysfs", 0);
-    ensure_dir("/dev");
-    mount_one("devtmpfs", "/dev", "devtmpfs", MS_NOSUID);
-    ensure_dir("/dev/pts");
-    mount_one("devpts", "/dev/pts", "devpts", MS_NOSUID | MS_NOEXEC);
-    ensure_dir("/dev/shm");
-    mount_one("tmpfs", "/dev/shm", "tmpfs", MS_NOSUID | MS_NODEV);
-    ensure_dir("/run");
-    mount_one("tmpfs", "/run", "tmpfs", MS_NOSUID | MS_NODEV);
-    ensure_dir("/tmp");
-    mount_one("tmpfs", "/tmp", "tmpfs", MS_NOSUID | MS_NODEV);
+    /* Mount early filesystems. Results are printed after the console is reopened. */
+    for (i = 0; i < ARRAY_LEN(early_mounts); i++) {
+        ensure_dir(early_mounts[i].target);
+        mount_err[i] = mount_fs(&early_mounts[i]);
+    }
 
     /* Reopen the console on the real /dev/console before printing anything.
      * The stdio inherited from the kernel did not reach the serial console,
@@ -337,8 +329,13 @@ int main(void)
 
     print_banner();
     printf("[ ropa-init ] RopaOS early userspace starting as PID %d\n", (int)getpid());
-    for (i = 0; i < g_mount_log_count; i++)
-        puts(g_mount_log[i]);
+    for (i = 0; i < ARRAY_LEN(early_mounts); i++) {
+        if (mount_err[i] == 0)
+            printf("[  OK  ] Mounted %s on %s\n", early_mounts[i].fstype, early_mounts[i].target);
+        else
+            printf("[ WARN ] mount %s on %s failed: %s\n", early_mounts[i].fstype,
+                   early_mounts[i].target, strerror(mount_err[i]));
+    }
 
     if (sethostname("ropos", 5) != 0)
         printf("[ WARN ] sethostname failed: %s\n", strerror(errno));
@@ -366,13 +363,11 @@ int main(void)
     if (failures == 0) {
         puts("[  OK  ] All prototype self-checks passed");
         puts("ROPAOS_BOOT_OK");
+        (void)run_shell_smoke_test();
     } else {
         printf("[ FAIL ] %d self-check(s) failed\n", failures);
         puts("ROPAOS_BOOT_FAILED");
     }
-
-    if (failures == 0)
-        (void)run_shell_smoke_test();
 
     if (strstr(cmdline, "ropos.selftest=1") != NULL) {
         puts(failures == 0 ? "ROPAOS_SELFTEST=PASS" : "ROPAOS_SELFTEST=FAIL");
@@ -401,19 +396,9 @@ int main(void)
             perror("exec /bin/sh");
             _exit(127);
         }
-        for (;;) {
-            pid_t r = waitpid(pid, &status, 0);
-            if (r == pid)
-                break;
-            if (r < 0 && errno == EINTR) {
-                if (g_poweroff)
-                    ropa_poweroff();
-                continue;
-            }
-            break;
-        }
         if (g_poweroff)
             ropa_poweroff();
+        (void)wait_for_child(pid, &status);
         puts("[ ropa-init ] Shell exited.");
         ropa_poweroff();
     }

@@ -39,7 +39,7 @@ Last updated: 2026-12-19
 | Built-in initramfs with BusyBox 1.37.0 (static, bootstrap package) | done |
 | UEFI ISO generation (El Torito ESP, Linux EFI stub) | done — 25 MB ISO, SHA-256 file, build manifest |
 | QEMU/OVMF boot test with serial log evidence | done — all 8 checks pass (`tests/results/prototype-qemu-boot-passing.log`) |
-| Windows CMD / PowerShell / WSL Bash wrappers | done — `test-boot.cmd` and `test-boot.ps1` verified from CMD/PowerShell; build wrappers use the same path conversion (not yet run from CMD/PowerShell) |
+| Windows CMD / PowerShell / WSL Bash wrappers | done — `build-prototype.cmd`, `build-prototype.ps1`, `test-boot.cmd` and `test-boot.ps1` verified from CMD/PowerShell; `build-prototype.sh` and `test-boot.sh` verified in WSL |
 | Alpha acceptance checklist and test record | done for boot; graphics part still open |
 
 ### Stage 2 notes and lessons
@@ -59,7 +59,7 @@ Last updated: 2026-12-19
 - boot splash; text console on VGA + serial
 - separate initramfs image; root on read-only squashfs inside ISO with tmpfs overlay
 - GPG signature verification of kernel source in the build script
-- run `build-prototype.cmd` / `build-prototype.ps1` once from CMD/PowerShell (test wrappers already verified)
+- `build-prototype.cmd` / `build-prototype.ps1` run successfully from CMD/PowerShell (done)
 
 ### M3 — Beta: Full Desktop
 - Ropa Compositor (Wayland, Smithay): window management, snap layouts, workspaces, animations

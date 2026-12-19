@@ -50,11 +50,13 @@ OVMF/El Torito notes (learned during Stage 2):
 
 - Use FAT16 (24 MB) for the ESP image. EDK2/OVMF rejects FAT32 images below the FAT32 cluster minimum (~33 MB), and El Torito stores the boot-image sector count in 16 bits of 512-byte sectors (max 32 MB), so a larger image overflows the field to 0 and does not boot.
 - The OVMF pflash variable store (`OVMF_VARS_4M.fd` copy) must be on WSL-local storage (`/tmp/ropas-ovmf-vars.fd`). With the variable image on `/mnt/c`, OVMF does not boot.
-- The automated test runs QEMU in the foreground with `-serial file:` and stdin from `/dev/null`. It does not wrap QEMU in GNU `timeout` in a background job (OVMF stalled in that setup).
+- The automated test runs QEMU in the foreground with `-serial file:` and stdin from `/dev/null`.
+- OVMF under WSL2/KVM sometimes stalls during firmware startup before the kernel starts (the serial log stops after the terminal init sequences). `test-boot.sh` detects this case (QEMU timeout, no `Linux version` in the log) and retries, up to `ROPAOS_TEST_ATTEMPTS` attempts (default 3). Under KVM each attempt is capped at 30 seconds so a stall recovers quickly.
+- Test environment variables: `ROPAOS_TEST_TIMEOUT` (per-attempt timeout, default 120 s), `ROPAOS_TEST_ATTEMPTS` (default 3), `ROPAOS_QEMU_MEM` (default 1024), `ROPAOS_QEMU_SMP` (default 2).
 
 ### Build cache
 
-The Linux kernel source tree and object files are large and contain many small files. They are kept in the WSL ext4 filesystem at `/root/.cache/ropos-build` (override with `ROPAS_BUILD_CACHE`) for build speed. This cache stays on the local computer. Project deliverables, logs and the ISO are always written into the project `build/` folder. Deleting the cache is safe; the next build extracts and compiles again.
+The Linux kernel source tree and object files are large and contain many small files. They are kept in the WSL ext4 filesystem at `/root/.cache/ropos-build` (override with `ROPAOS_BUILD_CACHE`) for build speed. This cache stays on the local computer. Project deliverables, logs and the ISO are always written into the project `build/` folder. Deleting the cache is safe; the next build extracts and compiles again.
 
 ### Outputs (in `build/out/`)
 
@@ -79,9 +81,9 @@ wsl.exe -d Ubuntu -u root -- bash scripts/test-boot.sh
 wsl.exe -d Ubuntu -u root -- bash scripts/run-qemu.sh
 ```
 
-Windows wrappers: `scripts\test-boot.cmd`, `scripts\test-boot.ps1`.
+Windows wrappers: `scripts\test-boot.cmd`, `scripts\test-boot.ps1`. All wrappers (`build-prototype.cmd/.ps1` and `test-boot.cmd/.ps1`) were executed successfully on 2026-12-19. `ROPAOS_*` variables set in Windows are propagated to WSL through `WSLENV`.
 
-The automated test boots QEMU in the foreground with `-serial file:/tmp/ropas-qemu-boot.log` and stdin from `/dev/null`. `ropa-init` runs its self-checks and a shell smoke test (`sh -c 'echo ROPAOS_SHELL_OK; cat /etc/ropos-release'`). The interactive shell then reads EOF and exits, and `ropa-init` powers the guest off through ACPI. The script writes `tests/results/prototype-qemu-boot.log` and checks for:
+The automated test boots QEMU in the foreground with `-serial file:/tmp/ropas-qemu-boot.log` and stdin from `/dev/null`. It retries when OVMF stalls at startup (see the notes above). `ropa-init` runs its self-checks and a shell smoke test (`sh -c 'echo ROPAOS_SHELL_OK; cat /etc/ropos-release'`). The interactive shell then reads EOF and exits, and `ropa-init` powers the guest off through ACPI. The script writes `tests/results/prototype-qemu-boot.log` and checks for:
 
 - `RopaOS 0.1.0-dev` banner
 - `Linux version 6.18.68` kernel
@@ -111,3 +113,23 @@ On success it copies the ISO to `build/known-good/` and the log to `tests/result
 3. Kernel (desktop/gaming config), initramfs, UKI, RopaBoot, rootfs image, installer assets, Live ISO.
 4. Signing (Ed25519 release key, UEFI signatures) and release metadata.
 5. Reproducible rebuild check and full QEMU integration test matrix.
+
+## Reproducibility check (Stage 2, 2026-12-19)
+
+Two independent builds were run from the same pinned source (`linux-6.18.68.tar.xz`, SHA-256 `9d7f704852de64d324b3583de3c639762895dfb4a00ef788a7109ac6591e340b`) and the same config.
+
+| Artifact | Build A | Build B | Result |
+|---|---|---|---|
+| `ropa-init` | `a9dd958c5aa7e3bd9fa1ee6c355981a8552a525520a634daf4a0771ea8ccd336` | `a9dd958c5aa7e3bd9fa1ee6c355981a8552a525520a634daf4a0771ea8ccd336` | Reproducible |
+| `bzImage` | `7dc02734d5dd214b7efce471de3c3deb7e6fa220e0166cd7f05d3da937607be7` | `a195040862c5e3b3069f8d0686780b64e56d31470cc216d9ecd118716c7cb5e6` | Not reproducible |
+| `initramfs.cpio` | `33ed1bf1524f0dfcbffdaf067b2aa6215e9caa489b07b4eb55a65956d5ece67` | `6ba30fc33cd2b06c5b748075ad85bf2870adf9d4ab82c81f99d92678847102fa` | Not reproducible |
+| `esp.img` | `099234b90ce775d562356a6aaf3b5406e5e6312b3cbf1c86876d198fd9dffb4d` | `0c092bb78d2d552bd06b68dbd0f50cf090fc68ef2bdee685357663ebded9071b` | Not reproducible |
+| `RopaOS.iso` | `e627466541c0c60f521bb0e02a8f9b0ea36f851df4595e7b1512a80291b87b9f` | `b333e1e2dcc31430966ce20002f568989e55086368a6fb959a498d55b7ad1b38` | Not reproducible |
+
+Causes found:
+- The kernel embeds a build timestamp and build number in `UTS_VERSION` (`#N SMP <date>`).
+- The initramfs `cpio` archive stores file mtimes and metadata from the temporary stage directory.
+- `BUILD-MANIFEST.txt` contains the build date and artifact hashes.
+- ISO and ESP images carry file mtimes and volume creation metadata.
+
+The init binary is reproducible. Kernel, initramfs, ESP and ISO are not bit-for-bit reproducible in Stage 2. Improving this is tracked as future build-system work (fixed `KBUILD_BUILD_TIMESTAMP`, reproducible `cpio`, and fixed ISO volume date).

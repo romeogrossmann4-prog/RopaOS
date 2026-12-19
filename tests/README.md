@@ -23,10 +23,15 @@ Artifact: `build/out/RopaOS.iso` (25 MB), SHA-256 in `build/out/RopaOS.iso.sha25
 
 Hardware reported by QEMU: AMD Ryzen 5 5600 (2 logical CPUs stated), 990 MiB RAM, 5 PCI devices, no disks.
 
+Notes:
+- OVMF under WSL2/KVM intermittently stalls during firmware startup before the kernel starts (serial log stops after the terminal init sequences). `test-boot.sh` retries that case (`ROPAOS_TEST_ATTEMPTS`, default 3) and caps KVM attempts at 30 s.
+- `test-boot.sh` uses `ROPAOS_TEST_TIMEOUT` (default 120 s per attempt), `ROPAOS_QEMU_MEM` (default 1024) and `ROPAOS_QEMU_SMP` (default 2).
+- Per-attempt serial and QEMU logs are kept as `build/out/qemu-boot-attempt-N.log` and `build/out/qemu-stdout-attempt-N.log`.
+- All entry points were executed successfully: `scripts/test-boot.sh`, `scripts/test-boot.cmd`, and `scripts/test-boot.ps1` (exit code 0, all 8 checks PASS).
+
 What was **not** tested in this run:
 - Physical hardware (Ryzen 5 5600 / RX 6600 / NVMe) and USB boot.
 - Graphics output (not implemented in the prototype).
-- Windows CMD/PowerShell wrappers (the Bash scripts were run in WSL).
 - Secure Boot with RopaOS keys, installer, updates, applications.
 
 ## Planned test areas (later stages)

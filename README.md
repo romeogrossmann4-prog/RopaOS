@@ -15,7 +15,7 @@ It uses selected upstream open-source components (for example the Linux kernel, 
 | Item | State |
 |---|---|
 | Stage 1: environment, research, architecture, planning | Done (documents in this repository) |
-| Stage 2: bootable prototype | UEFI boot verified in QEMU/OVMF with KVM (2026-12-19); serial console only |
+| Stage 2: bootable prototype | UEFI boot verified in QEMU/OVMF with KVM (2026-12-19); all build and test wrappers verified; serial console only |
 | Installer, desktop, applications, store, gaming stack, updates | Not started |
 
 Verified boot markers (see `tests/results/prototype-qemu-boot-passing.log`):
