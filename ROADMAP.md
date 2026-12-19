@@ -2,7 +2,7 @@
 
 Status legend: `done`, `in progress`, `planned`, `blocked`, `research`.
 
-Current phase: **Stage 2 — Bootable Prototype** (first UEFI boot verified 2026-12-19; next: Stage 3 graphical foundation)
+Current phase: **Stage 3 preparation — Desktop Kernel & Graphics Foundation** (Stage 2 baseline commit 63804d5)
 Last updated: 2026-12-19
 
 ## Release definitions
@@ -19,8 +19,8 @@ Last updated: 2026-12-19
 | Stage | Content | Status |
 |---|---|---|
 | 1 | Environment inspection, research, architecture, plan, repository setup | done |
-| 2 | Bootable prototype: UEFI ISO, kernel, ropa-init, shell, QEMU boot | in progress — first boot verified, remaining Alpha items below |
-| 3 | Graphical foundation: compositor, Ropa Shell, Dock, window management, login, dark/light | planned |
+| 2 | Bootable prototype: UEFI ISO, kernel, ropa-init, shell, QEMU boot | done — baseline commit 63804d5 (serial prototype) |
+| 3 | Graphical foundation: desktop kernel, graphics stack, compositor, shell, dock, login | in progress — preparation (config, architecture, graphics plan) |
 | 4 | Core system: users, File Manager, Settings, Task Manager, clipboard, notifications, network, audio, devices | planned |
 | 5 | Five core apps: Ropa Virtual, Terminal, Connect, Shield, Player | planned |
 | 6 | Gaming and compatibility: Ropa Store, packages, Wine/Proton, Steam, Vulkan, profiles | planned |
@@ -50,6 +50,19 @@ Last updated: 2026-12-19
 - OVMF pflash variable store must be on WSL-local storage (`/tmp`), not on `/mnt/c`.
 - Test runs use `-serial file:` with stdin from `/dev/null`; the shell then gets EOF, exits, and `ropa-init` powers off by ACPI.
 - Heavy build cache (kernel tree/objects) lives in WSL ext4 (`/root/.cache/ropos-build`); deliverables are in the project `build/`.
+
+## Stage 3 preparation tasks — Desktop Kernel & Graphics Foundation
+
+| Task | Status |
+|---|---|
+| Desktop kernel config (`kernel/configs/ropos_desktop.config`) | done — validated against x86_64_defconfig (merge + olddefconfig, no warnings) |
+| AMD graphics stack plan (`docs/GRAPHICS-STACK.md`) | done |
+| Desktop architecture (`architecture/desktop-architecture.md`) | done |
+| Kernel config plan update (`docs/KERNEL-STAGE3.md`) | done |
+| QEMU incremental test plan | done (documented; not yet executed) |
+| Implement desktop kernel boot in QEMU | planned |
+| Implement RopaBoot | planned |
+| Implement Ropa Compositor | planned |
 
 ## Next milestones
 
