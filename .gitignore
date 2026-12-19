@@ -1,0 +1,21 @@
+# Build outputs and downloads (local only)
+/build/
+/tests/results/*.log
+/tests/results/*.png
+
+# Build caches
+__pycache__/
+*.pyc
+*.o
+*.a
+*.iso
+*.img
+*.qcow2
+
+# Local tool state
+.venv/
+node_modules/
+
+# OS files
+Thumbs.db
+.DS_Store

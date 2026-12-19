@@ -1,0 +1,8 @@
+# Keep LF line endings for all source, scripts and docs (scripts run in WSL/Linux).
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.iso binary
+*.img binary
+*.xz binary
