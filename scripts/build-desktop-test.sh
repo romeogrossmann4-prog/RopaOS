@@ -64,13 +64,19 @@ ls -lh "$INIT_OUT"
 
 log "Step 3/7: assemble initramfs"
 rm -rf "$STAGE" "$INITRAMFS_CPIO"
-mkdir -p "$STAGE"/{dev,proc,sys,tmp,run,mnt,root,etc,bin,sbin,usr/bin,usr/sbin,dev/pts,dev/shm}
+mkdir -p "$STAGE"/{dev,proc,sys,tmp,run,mnt,root,etc,bin,sbin,usr/bin,usr/sbin,usr/share/udhcpc,dev/pts,dev/shm}
 install -m 0755 "$INIT_OUT" "$STAGE/init"
 install -m 0755 "$BUSYBOX_BIN" "$STAGE/bin/busybox"
-for applet in sh ash ls cat echo printf uname dmesg mount umount df free ps kill sleep hostname poweroff reboot mkdir rmdir cp mv rm ln grep head; do
+# Network utilities come from the same pinned BusyBox binary: udhcpc is the
+# DHCP client, ip/ifconfig/route apply and inspect configuration, and
+# nslookup/ping/wget validate DNS and connectivity.
+for applet in sh ash ls cat echo printf uname dmesg mount umount df free ps kill sleep hostname poweroff reboot mkdir rmdir cp mv rm ln grep head \
+               udhcpc ip ifconfig route nslookup ping wget awk basename readlink cut sed tail tr; do
     ln -sf busybox "$STAGE/bin/$applet"
 done
 ln -sf bin/busybox "$STAGE/sbin/init"
+install -m 0755 "$ROOT/init/ropos-net.sh" "$STAGE/usr/sbin/ropos-net.sh"
+install -m 0755 "$ROOT/init/udhcpc.script" "$STAGE/usr/share/udhcpc/default.script"
 cat > "$STAGE/etc/ropos-release" <<EOF
 NAME="RopaOS"
 VERSION="0.1.0-dev"
@@ -178,6 +184,9 @@ xorriso -as mkisofs \
     echo "iso_sha256=$(cut -d' ' -f1 "$ISO_OUT.sha256")"
     echo "kernel_version=${KERNEL_VERSION}"
     echo "kernel_image_sha256=$(sha256sum "$BZIMAGE" | cut -d' ' -f1)"
+    echo "busybox_version=$("$BUSYBOX_BIN" 2>&1 | head -1)"
+    echo "busybox_sha256=$(sha256sum "$BUSYBOX_BIN" | cut -d' ' -f1)"
+    echo "dhcp_client=busybox-udhcpc"
     echo "config=kernel/configs/ropos_desktop.config"
     echo "gcc=$(gcc --version | head -1)"
     echo "host_uname=$(uname -srm)"

@@ -42,7 +42,7 @@ Date: 2026-12-19. Commit baseline: 14334a1.
 - Graphics: `virtio-gpu-pci` (SimpleDRM early framebuffer + virtio GPU KMS).
 - Input: `qemu-xhci` with `usb-kbd` and `usb-mouse`.
 - Storage: `nvme` backed by a 64 MB raw disk image.
-- Network: `virtio-net-pci` (device present; driver did not bind — see section 7).
+- Network: `virtio-net-pci` (bound to `virtio_net`, interface `eth0`; see sections 6, 9 and 10).
 
 ## 4. Boot test results
 
@@ -95,12 +95,90 @@ Fix applied:
 
 Binding evidence: direct -kernel boot with initcall_debug + loglevel=8;
 "probe of 0000:00:02.0 returned 0" (virtio_pci) and "probe of virtio0
-returned 0" (virtio_net). DHCP/routing/DNS/connectivity were not tested:
-the minimal initramfs has no DHCP client or resolver.
+returned 0" (virtio_net).
 
-## 9. Remaining issues
+## 10. Stage 3.1.2 — Real network validation (2026-12-20)
 
-- virtio-net driver did not bind in QEMU; investigate device configuration.
+Baseline commit: a1e9b72. Test setup: same QEMU/OVMF desktop ISO flow,
+`-netdev user,id=net0 -device virtio-net-pci,netdev=net0` (QEMU user-mode
+networking, subnet 10.0.2.0/24).
+
+### DHCP client choice
+
+- Client: BusyBox `udhcpc` applet from the already pinned static BusyBox
+  v1.37.0 (Ubuntu bootstrap package `busybox-static 1:1.37.0-7ubuntu1`,
+  binary SHA-256 `df12634c17fcdca839ae5dc47d7627b7558511f7645de7c99ccf097a0f28ed5b`).
+- No new dependency was added. The applet is part of the same BusyBox binary
+  used by the initramfs; the manifest now records its version and checksum.
+- Event script: `init/udhcpc.script` installed as
+  `/usr/share/udhcpc/default.script`. It applies the lease (address, default
+  route, `/etc/resolv.conf`) and writes `/run/udhcpc.<iface>.info`.
+- Boot bring-up and validation: `init/ropos-net.sh` installed as
+  `/usr/sbin/ropos-net.sh`; `ropa-init` runs it before the console shell.
+- DHCP timeout: `udhcpc -n -q -t 5 -T 2` (at most 5 attempts, 2 s apart). A
+  failure never stops boot; the script prints explicit FAIL/SKIPPED markers
+  and `ropa-init` continues to the shell.
+- DNS comes only from DHCP option 6 (no hard-coded public DNS server).
+
+### Results by layer (serial log evidence)
+
+Serial log: `tests/results/desktop-kernel-qemu.log`.
+
+| Layer | Serial markers | Result |
+|---|---|---|
+| PCI device | `pci 0000:00:05.0: [1af4:1000]` | PASS (device present) |
+| Driver binding | `ROPAOS_NET_DRIVER_BOUND iface=eth0 driver=virtio_net` | PASS |
+| Interface creation | `ROPAOS_NET_IFACE_OK iface=eth0 mac=52:54:00:12:34:56` | PASS |
+| DHCP lease | `ROPAOS_NET_DHCP_OK iface=eth0 ip=10.0.2.15 netmask=255.255.255.0 router=10.0.2.2 dns=10.0.2.3 domain=none lease=86400s` | PASS |
+| Routing table | `ROPAOS_NET_ROUTE_OK default via 10.0.2.2 dev eth0` | PASS |
+| DNS resolution | `ROPAOS_NET_DNS_OK server=10.0.2.3 name=example.com address=104.20.23.154` | PASS |
+| Gateway reachability | `ROPAOS_NET_GATEWAY_OK gateway=10.0.2.2` (ICMP echo) | PASS |
+| Outbound connectivity | `ROPAOS_NET_CONNECT_OK url=http://example.com/` (HTTP GET, rc 0) | PASS |
+| Overall | `ROPAOS_NET_RESULT=OK` | PASS |
+
+### Failure-path checks (not part of the pass-only suite)
+
+Run manually with the same desktop ISO and OVMF settings.
+
+- No network device (`-nic none`, log `build/out/neg-noiface.log`):
+  `ROPAOS_NET_IFACE_FAIL no network interface in /sys/class/net`,
+  `ROPAOS_NET_RESULT=FAIL`, then `ROPAOS_SHELL_READY` and clean power-off.
+- virtio-net present, no DHCP server (`-netdev socket` without peer, log
+  `build/out/neg-nodhcp.log`):
+  `ROPAOS_NET_DHCP_START iface=eth0 attempts=5 timeout=2s`,
+  `ROPAOS_NET_DHCP_FAIL iface=eth0 rc=1` after 5 discover messages,
+  `ROPAOS_NET_ROUTE_SKIPPED no DHCP lease`,
+  `ROPAOS_NET_DNS_SKIPPED no DHCP lease`,
+  `ROPAOS_NET_CONNECT_SKIPPED no DHCP lease`, `ROPAOS_NET_RESULT=FAIL`,
+  then `ROPAOS_SHELL_READY` and clean power-off. The bounded DHCP wait added
+  about 10 s to the boot; it did not hang the boot.
+
+### Build and regression results
+
+- Desktop ISO rebuilt with the network changes:
+  `build/out/RopaOS-Desktop-Test.iso` (25 MB), SHA-256
+  `be617cf0cab38af8759ab23d52b0b8e5657b27d3c74189f8088c0e4694c99c62`.
+- Desktop boot test: `scripts/test-desktop-boot.sh` — 15/15 markers PASS
+  (8 boot markers + 7 network markers), QEMU exit 0.
+- Prototype regression: `scripts/test-boot.sh` — 8/8 markers PASS.
+- Minimal prototype ISO and known-good copy unchanged:
+  SHA-256 `b333e1e2dcc31430966ce20002f568989e55086368a6fb959a498d55b7ad1b38`.
+  `test-boot.sh` now skips the known-good copy when the content is identical.
+
+### Limitations
+
+- IPv4 only; DHCPv6/SLAAC is not configured.
+- DNS is configured only from DHCP option 6. There is no static DNS override
+  and no manual network configuration yet.
+- No firewall or network isolation is enforced in this prototype.
+- Tested only with QEMU user-mode networking and virtio-net; physical NICs,
+  Wi-Fi, and NetworkManager/systemd integration are untested.
+- The boot network script runs on every boot; there is no user setting to
+  disable automatic DHCP yet.
+- OVMF startup stalls remain intermittent; test scripts retry them.
+
+## 11. Remaining issues
+
 - amdgpu untested on real hardware.
 - Build reproducibility still incomplete (kernel timestamp).
 - QEMU OVMF startup stalls occur intermittently; retries handle them.

@@ -259,6 +259,42 @@ static void print_banner(void)
            ROPAOS_VERSION, ROPAOS_BUILD_NAME);
 }
 
+/* Bring up the network during boot when an interface exists. The script has
+ * bounded DHCP/DNS/connectivity waits and prints its own ROPAOS_NET_* markers.
+ * A network problem must never stop the boot or the console shell. */
+static void run_network_setup(void)
+{
+    const char *script = "/usr/sbin/ropos-net.sh";
+    pid_t pid;
+    int status;
+
+    if (access(script, X_OK) != 0) {
+        puts("[ WARN ] network setup script missing; network not configured");
+        puts("ROPAOS_NET_RESULT=FAIL");
+        return;
+    }
+    printf("\n[ ropa-init ] Network configuration\n");
+    pid = fork();
+    if (pid < 0) {
+        printf("[ WARN ] network setup fork failed: %s\n", strerror(errno));
+        puts("ROPAOS_NET_RESULT=FAIL");
+        return;
+    }
+    if (pid == 0) {
+        int devnull = open("/dev/null", O_RDONLY | O_CLOEXEC);
+        if (devnull >= 0) {
+            dup2(devnull, STDIN_FILENO);
+            if (devnull > STDERR_FILENO)
+                close(devnull);
+        }
+        execl("/bin/sh", "sh", script, (char *)NULL);
+        perror("exec ropos-net.sh");
+        _exit(127);
+    }
+    if (wait_for_child(pid, &status) != 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+        puts("[ WARN ] network setup reported a problem; boot continues");
+}
+
 /* Run a non-interactive BusyBox shell command to prove the userland works. */
 static int run_shell_smoke_test(void)
 {
@@ -368,6 +404,8 @@ int main(void)
         printf("[ FAIL ] %d self-check(s) failed\n", failures);
         puts("ROPAOS_BOOT_FAILED");
     }
+
+    run_network_setup();
 
     if (strstr(cmdline, "ropos.selftest=1") != NULL) {
         puts(failures == 0 ? "ROPAOS_SELFTEST=PASS" : "ROPAOS_SELFTEST=FAIL");

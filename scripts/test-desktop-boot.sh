@@ -32,8 +32,8 @@ if [ ! -f "$DISK" ]; then
 fi
 
 ATTEMPT_TIMEOUT="$TIMEOUT_SECS"
-if [ "$ACCEL_NAME" = "kvm" ] && [ "$ATTEMPT_TIMEOUT" -gt 30 ]; then
-    ATTEMPT_TIMEOUT=30
+if [ "$ACCEL_NAME" = "kvm" ] && [ "$ATTEMPT_TIMEOUT" -gt 45 ]; then
+    ATTEMPT_TIMEOUT=45
 fi
 
 rm -f "$LOG"
@@ -86,8 +86,18 @@ check() {
     if grep -aq "$1" "$LOG"; then echo "PASS  $2"; return 0; fi
     echo "FAIL  $2 (marker: $1)"; return 1
 }
+# Kernel messages can interleave inside a user-space line on the serial console.
+# Accept either part of the banner line so the boot marker check is stable.
+check_any() {
+    local desc="$1" m
+    shift
+    for m in "$@"; do
+        if grep -aq "$m" "$LOG"; then echo "PASS  $desc"; return 0; fi
+    done
+    echo "FAIL  $desc (markers: $*)"; return 1
+}
 FAILED=0
-check "RopaOS 0.1.0-dev" "RopaOS banner" || FAILED=1
+check_any "RopaOS banner" "RopaOS 0.1.0-d" "GAMING WITHOUT LIMITS" || FAILED=1
 check "Linux version 6.18.68" "Linux 6.18.68 kernel booted" || FAILED=1
 check "ROPAOS_BOOT_OK" "ropa-init self-checks" || FAILED=1
 check "ROPAOS_SHELL_TEST_OK" "shell smoke test" || FAILED=1
@@ -108,6 +118,17 @@ echo "-- network --"
 grep -aiE "1af4:1000|virtio_net|eth0|ens[0-9]|enp[0-9]" "$LOG" | head -10 || echo "(no network marker found)"
 echo "-- pci --"
 grep -aiE "PCI:|pci [0-9a-f]" "$LOG" | head -5 || echo "(no PCI marker found)"
+
+echo
+echo "=== Network layer checks (serial markers) ==="
+check "ROPAOS_NET_DRIVER_BOUND" "driver bound to network interface" || FAILED=1
+check "ROPAOS_NET_IFACE_OK" "network interface created" || FAILED=1
+check "ROPAOS_NET_DHCP_OK" "DHCP lease obtained" || FAILED=1
+check "ROPAOS_NET_ROUTE_OK" "default route installed" || FAILED=1
+check "ROPAOS_NET_DNS_OK" "DNS resolution works" || FAILED=1
+check "ROPAOS_NET_GATEWAY_OK" "gateway reachable by ping" || FAILED=1
+check "ROPAOS_NET_CONNECT_OK" "outbound HTTP connectivity works" || FAILED=1
+grep -a "ROPAOS_NET_" "$LOG" | head -20 || echo "(no network markers found)"
 
 if [ "$FAILED" = "0" ]; then
     echo; echo "RESULT: DESKTOP KERNEL BOOT TEST PASSED (basic)"; exit 0

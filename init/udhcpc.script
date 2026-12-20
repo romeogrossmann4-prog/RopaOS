@@ -1,0 +1,53 @@
+#!/bin/sh
+# RopaOS DHCP event script for BusyBox udhcpc (Stage 3.1.2).
+#
+# Applies the lease given by the DHCP server: address, default route and DNS.
+# No DNS server is hard-coded: nameservers come only from DHCP option 6.
+# The lease details are also written to /run/udhcpc.<iface>.info so the
+# boot network script can print and validate them on the serial console.
+
+IFACE="${interface:-eth0}"
+RESOLV_CONF="/etc/resolv.conf"
+LEASE_FILE="/run/udhcpc.${IFACE}.info"
+
+case "${1:-}" in
+deconfig)
+    # Drop the address when the lease is lost.
+    ifconfig "$IFACE" 0.0.0.0 2>/dev/null || true
+    rm -f "$LEASE_FILE"
+    ;;
+bound|renew)
+    ifconfig "$IFACE" "${ip:-0.0.0.0}" netmask "${subnet:-255.255.255.0}" up || exit 1
+
+    # Replace any previous default route with the DHCP-provided routers.
+    route del default 2>/dev/null || true
+    if [ -n "${router:-}" ]; then
+        for gw in $router; do
+            route add default gw "$gw" dev "$IFACE" || exit 1
+        done
+    fi
+
+    # Rewrite resolv.conf only from DHCP-provided DNS servers.
+    : > "$RESOLV_CONF"
+    if [ -n "${domain:-}" ]; then
+        echo "search $domain" >> "$RESOLV_CONF"
+    fi
+    if [ -n "${dns:-}" ]; then
+        for ns in $dns; do
+            echo "nameserver $ns" >> "$RESOLV_CONF"
+        done
+    fi
+
+    {
+        echo "interface=$IFACE"
+        echo "ip=${ip:-}"
+        echo "subnet=${subnet:-}"
+        echo "router=${router:-}"
+        echo "dns=${dns:-}"
+        echo "domain=${domain:-}"
+        echo "lease=${lease:-}"
+        echo "serverid=${serverid:-}"
+    } > "$LEASE_FILE"
+    ;;
+esac
+exit 0

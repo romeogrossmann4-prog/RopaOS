@@ -3,6 +3,37 @@
 All notable changes to RopaOS are recorded here.
 Format follows Keep a Changelog. Version numbers use SemVer for RopaOS releases.
 
+## [0.1.0-dev] — 2026-12-20
+
+### Added (Stage 3.1.2 — real network validation)
+- `init/udhcpc.script`: DHCP event script for BusyBox `udhcpc`. Applies address, default route and `/etc/resolv.conf` from the lease and writes `/run/udhcpc.<iface>.info`. DNS comes only from DHCP option 6; no public DNS server is hard-coded.
+- `init/ropos-net.sh`: boot network bring-up and validation, installed as `/usr/sbin/ropos-net.sh` and run by `ropa-init` before the console shell. Prints separate `ROPAOS_NET_*` markers for driver binding, interface creation, DHCP, route, DNS, gateway ping and outbound HTTP.
+- DHCP timeout and failure handling: `udhcpc -n -q -t 5 -T 2`; failures print `ROPAOS_NET_DHCP_FAIL` and SKIPPED markers, then boot continues to the console shell.
+- `scripts/build-desktop-test.sh`: installs the network scripts and BusyBox network applets (`udhcpc`, `ip`, `ifconfig`, `route`, `nslookup`, `ping`, `wget`, `awk`, etc.), and records BusyBox version/checksum and `dhcp_client=busybox-udhcpc` in the desktop manifest.
+- `scripts/test-desktop-boot.sh`: checks the network layers; accepts either banner fragment because kernel messages can interleave on the serial console; KVM attempt timeout raised to 45 s.
+- `scripts/test-boot.sh`: skips copying to `build/known-good/RopaOS.iso` when the ISO content is identical.
+
+### Network test results — passed (2026-12-20)
+
+QEMU 10.2.1 + OVMF, KVM, `virtio-net-pci` with `-netdev user` (10.0.2.0/24).
+
+| Layer | Result |
+|---|---|
+| Driver bound (`eth0`, `virtio_net`) | PASS |
+| Interface created (`eth0`, MAC `52:54:00:12:34:56`) | PASS |
+| DHCP lease: `10.0.2.15/24`, router `10.0.2.2`, DNS `10.0.2.3`, lease 86400 s | PASS |
+| Default route: `default via 10.0.2.2 dev eth0` | PASS |
+| DNS: `example.com` -> `104.20.23.154` via `10.0.2.3` | PASS |
+| Gateway ping `10.0.2.2` | PASS |
+| Outbound HTTP GET `http://example.com/` | PASS |
+| Desktop boot test `scripts/test-desktop-boot.sh` | 15/15 PASS, QEMU exit 0 |
+| Prototype regression `scripts/test-boot.sh` | 8/8 PASS |
+| Failure paths (no interface; no DHCP server) | boot continues, clear FAIL markers, clean power-off |
+
+Desktop test ISO: `build/out/RopaOS-Desktop-Test.iso` (25 MB), SHA-256 `be617cf0cab38af8759ab23d52b0b8e5657b27d3c74189f8088c0e4694c99c62`. Minimal prototype ISO and known-good copy unchanged (SHA-256 `b333e1e2dcc31430966ce20002f568989e55086368a6fb959a498d55b7ad1b38`).
+
+Limits: IPv4 only; DNS only from DHCP option 6 (no static override yet); no firewall/network isolation; tested only with QEMU user-mode networking and virtio-net; physical NIC/Wi-Fi/systemd NetworkManager untested.
+
 ## [0.1.0-dev] — 2026-12-19
 
 ### Added

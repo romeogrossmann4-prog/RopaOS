@@ -115,7 +115,10 @@ if [ "$FAILED" = "0" ]; then
     echo
     echo "RESULT: PROTOTYPE BOOT TEST PASSED"
     mkdir -p "$BUILD/known-good"
-    cp "$ISO" "$BUILD/known-good/RopaOS.iso"
+    # Never overwrite an identical known-good minimal ISO.
+    if [ ! -f "$BUILD/known-good/RopaOS.iso" ] || ! cmp -s "$ISO" "$BUILD/known-good/RopaOS.iso"; then
+        cp "$ISO" "$BUILD/known-good/RopaOS.iso"
+    fi
     cp "$LOG" "$RESULTS/prototype-qemu-boot-passing.log"
     exit 0
 else

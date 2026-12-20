@@ -10,7 +10,7 @@ Status: `pinned` = exact source + checksum recorded and used; `selected` = compo
 | Component | Version | Origin | Licence | Verified by | Purpose |
 |---|---|---|---|---|---|
 | Linux kernel | 6.18.68 (longterm) | https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.68.tar.xz | GPL-2.0-only | SHA-256 `9d7f704852de64d324b3583de3c639762895dfb4a00ef788a7109ac6591e340b` matches kernel.org `sha256sums.asc`; GPG signature file downloaded (`linux-6.18.68.tar.sign`) for verification with the kernel.org autosign key | OS kernel |
-| BusyBox (static) | BusyBox v1.37.0, Ubuntu package `busybox-static` `1:1.37.0-7ubuntu1`, binary SHA-256 `df12634c17fcdca839ae5dc47d7627b7558511f7645de7c99ccf097a0f28ed5b` | WSL bootstrap repository (prototype only) | GPL-2.0-only | Debian/Ubuntu package signature | Shell and utilities in prototype initramfs; must be replaced by a RopaOS-built BusyBox or own utils for reproducible release builds |
+| BusyBox (static) | BusyBox v1.37.0, Ubuntu package `busybox-static` `1:1.37.0-7ubuntu1`, binary SHA-256 `df12634c17fcdca839ae5dc47d7627b7558511f7645de7c99ccf097a0f28ed5b` | WSL bootstrap repository (prototype only) | GPL-2.0-only | Debian/Ubuntu package signature | Shell and utilities in prototype and desktop test initramfs, including the `udhcpc` DHCP client, `ip`/`ifconfig`/`route`, `nslookup`, `ping` and `wget` used by Stage 3.1.2 network validation; must be replaced by a RopaOS-built BusyBox or own utils for reproducible release builds |
 
 Bootstrap tools in WSL (not shipped in RopaOS): gcc, make, binutils, flex, bison, bc, libssl-dev, libelf-dev, libncurses-dev, cpio, xz-utils, zstd, xorriso, mtools, dosfstools, ovmf, qemu-system-x86, qemu-utils, busybox-static.
 
