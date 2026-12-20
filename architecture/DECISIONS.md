@@ -39,8 +39,9 @@ Format: ID, title, status, decision, reason, consequences.
 **Consequences:** Key ceremony and signing infrastructure needed before RC. Security claims require tests and independent review.
 
 ## ADR-0007 — Service manager: systemd from source; own initramfs init
-**Status:** Proposed (needs confirmation in Stage 3)
+**Status:** Proposed (needs confirmation in Stage 3.2 A)
 **Decision:** The initramfs PID 1 is RopaOS's own `ropa-init`. On the real root, upstream systemd (built from source by RopaOS, with RopaOS units and configuration) supervises services. No distribution systemd package or preset is used.
+**Review note (2026-12-20):** The Stage 3.1 review found that the prototype PID 1 reaps only one child and has no service supervision, device management, seat management, or login. The review recommends accepting this ADR at the start of Stage 3.2 A. See `docs/DESKTOP-READINESS.md` sections 1, 4 and 6.
 **Reason:** A complete, reliable service manager with cgroups, sandboxing, logind and socket activation is a large, security-sensitive piece; systemd is explicitly allowed as an upstream component. `ropa-init` still gives RopaOS full control of early boot, unlock, verification and the Live/Private Mode logic.
 **Consequences:** Building systemd adds dependencies (meson, etc.). RopaOS unit hardening is mandatory.
 
@@ -54,4 +55,4 @@ Format: ID, title, status, decision, reason, consequences.
 **Status:** Accepted (2026-12-19)
 **Decision:** The Stage 2 prototype boots the kernel directly as `EFI/BOOT/BOOTX64.EFI` from an El Torito ESP image on the ISO. Stage 3 adds the own `RopaBoot` UEFI boot manager (menu, cmdline, signature checks, boot counting).
 **Reason:** Proves UEFI boot, kernel and init quickly without borrowing GRUB or a distribution's boot setup.
-**Consequences:** Prototype has no boot menu; cmdline is built into the prototype kernel.
+**Consequences:** Prototype has no boot menu; cmdline is built into the prototype kernel (both prototype and desktop configs set `CONFIG_CMDLINE_OVERRIDE=y`). The Stage 3.1 review notes that override mode prevents a bootloader or UKI from passing parameters; change it before RopaBoot and Private Mode (see `docs/DESKTOP-READINESS.md`, finding B-C7).

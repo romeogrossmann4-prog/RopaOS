@@ -5,6 +5,42 @@ Format follows Keep a Changelog. Version numbers use SemVer for RopaOS releases.
 
 ## [0.1.0-dev] — 2026-12-20
 
+### Added (Stage 3.1 final review and desktop readiness — docs only)
+- `docs/DESKTOP-READINESS.md`: review of boot architecture, networking, graphics readiness, userspace foundation, and security/reliability at commit `c77e716`. Lists critical and non-critical findings, essential vs optional userspace components, and the Stage 3.2 milestones A–G (files, dependencies, order, test procedure, acceptance criteria).
+- `ROADMAP.md`: Stage 3.2 milestone table, blocking review findings, updated current phase and open decisions.
+- `architecture/ARCHITECTURE.md`: reviewed prototype state (§3.1.1) and graphics test requirement.
+- `architecture/desktop-architecture.md`: current state and gap, updated startup order with systemd/logind.
+- `architecture/DEPENDENCIES.md`: Stage 3.2 desktop userspace foundation table (all not yet built or shipped).
+- `architecture/RISKS.md`: risks R19–R28 from the review.
+- `architecture/DECISIONS.md`: review notes on ADR-0007 and ADR-0009.
+- `docs/DESKTOP-KERNEL-TEST.md`: section 12 with the review summary.
+
+### Review results (2026-12-20)
+
+No code changed. `c77e716` preserved as baseline. Minimal prototype ISO and
+known-good copy unchanged (`b333e1e2...`). Desktop ISO unchanged
+(`be617cf0...`). `git diff --check` passed. ISO contents checked with
+`xorriso`: only `/EFI/efiboot.img`, `/ROPAOS.txt`, `/boot.catalog`.
+
+- Critical findings: no root image or `switch_root`; modules and firmware
+  missing from the ISO; PID 1 reaps only one child and stops without
+  coordination; no udev/logind/users/login; no graphical userspace; DHCP
+  runs once with no renewal or hotplug and partial validation;
+  `CONFIG_CMDLINE_OVERRIDE=y` blocks bootloader parameters.
+- Non-critical findings: `/tmp` and `/dev/shm` mode 0755, shell without
+  controlling TTY, unscoped default-route handling, interface selection,
+  stale udhcpc pid file, no firewall/NTP/machine-id, no recovery shell,
+  incomplete reproducibility, `-display none` test blind spot, simpledrm
+  and virtio_gpu both registered.
+- Desktop readiness: kernel DRM/KMS, SimpleDRM, virtio-gpu, USB/HID input and
+  NVMe are validated in QEMU. DRM userspace, `/dev/dri` management, Wayland,
+  Mesa/EGL/GBM, GPU firmware, and input userspace are not ready.
+- Stage 3.2 plan: A graphical userspace bootstrap, B DRM/input access,
+  C Smithay compositor, D Ropa Shell, E Ropa Dock, F login/session,
+  G first graphical Live ISO.
+- Tests: no build or QEMU test run (documentation-only change);
+  `git diff --check` passed; artifact hashes and ISO contents checked.
+
 ### Added (Stage 3.1.2 — real network validation)
 - `init/udhcpc.script`: DHCP event script for BusyBox `udhcpc`. Applies address, default route and `/etc/resolv.conf` from the lease and writes `/run/udhcpc.<iface>.info`. DNS comes only from DHCP option 6; no public DNS server is hard-coded.
 - `init/ropos-net.sh`: boot network bring-up and validation, installed as `/usr/sbin/ropos-net.sh` and run by `ropa-init` before the console shell. Prints separate `ROPAOS_NET_*` markers for driver binding, interface creation, DHCP, route, DNS, gateway ping and outbound HTTP.

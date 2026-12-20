@@ -22,6 +22,16 @@ Scale: likelihood (L) and impact (I): low / medium / high.
 | R16 | Disk space exhaustion (host C: has ~150 GB free, WSL VHD grows) | medium | medium | Keep build cache small, prune unnecessary outputs, monitor disk, keep kernel source clean |
 | R17 | Critical system process killed by Task Manager | low | medium | Protect PID 1, kernel threads and critical services; confirmation dialogs |
 | R18 | Clipboard/notification daemon leaks sensitive data | low | high | Privacy mode, sensitive-app exclusion, expiry, no network access for clipboard daemon, opt-in encrypted persistence |
+| R19 | Initramfs-only PID 1 lacks general child reaping and service supervision; orphaned processes become zombies | high | high | Stage 3.2 A: `SIGCHLD` reaping, systemd as PID 1 on the real root (ADR-0007) |
+| R20 | Shutdown powers off without stopping children or unmounting (data loss on writable root) | medium | high | Stage 3.2 A: ordered shutdown, SIGTERM children, sync, unmount; systemd shutdown once root image exists |
+| R21 | Kernel modules and GPU firmware are not shipped in the ISO; amdgpu cannot load | high | high | Stage 3.2 A: `modules_install` + linux-firmware amdgpu subset in the root image; test RX 6600 on hardware |
+| R22 | Boot-once DHCP has no lease renewal or hotplug, so the network can stop after lease expiry | medium | high | Stage 3.2 A: systemd-networkd/resolved with DHCP renewal; link-change handling; keep DNS from DHCP only |
+| R23 | Untrusted DHCP lease data is written to `resolv.conf` and the info file with partial validation | low | medium | Validate IP, subnet, router, DNS, and domain characters; cap list lengths; write managed resolver config (Stage 3.2 A) |
+| R24 | Unauthenticated root console shell; no user model | high | high | Stage 3.2 F: PAM login, non-root session, greeter; keep a documented recovery path |
+| R25 | `CONFIG_CMDLINE_OVERRIDE=y` blocks RopaBoot/UKI parameters and Private Mode | medium | high | Switch to extendable or built-in cmdline before RopaBoot and Private Mode |
+| R26 | Graphics tests use `-display none` and cannot see visible output; graphics userspace is absent | high | medium | Stage 3.2 B/G: DRM/input probes, graphical display backend, screenshot/pixel checks |
+| R27 | No recovery shell if initramfs or `/bin/sh` is broken; mount failures only warn | medium | medium | Stage 3.2 A: checked console, minimal diagnostic path, documented recovery |
+| R28 | No firewall, time sync, or entropy seed; HTTPS/certificates and network isolation are not ready | medium | medium | Stage 3.2 G: nftables default-deny inbound, chrony, seed file; explicit untested security claims |
 
 ## Assumptions
 

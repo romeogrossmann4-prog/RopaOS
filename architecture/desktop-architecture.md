@@ -1,6 +1,25 @@
 # RopaOS Desktop Architecture (Stage 3 preparation)
 
-Date: 2026-12-19. Status: planning. No desktop code exists yet.
+Date: 2026-12-19. Updated: 2026-12-20 (Stage 3.1 review). Status: planning. No desktop code exists yet.
+
+## 0. Current state and gap (reviewed at commit `c77e716`)
+
+Working today: UEFI boot of a desktop kernel with DRM/KMS (`virtio_gpu` and
+`simpledrm` in QEMU), kernel USB/input/NVMe detection, serial console shell,
+and boot DHCP with route, DNS, gateway and HTTP validation.
+
+Not present yet (full list in [`docs/DESKTOP-READINESS.md`](../docs/DESKTOP-READINESS.md)):
+
+- real root filesystem, squashfs + tmpfs overlay, `switch_root`, and systemd as PID 1;
+- systemd/udev/journald/logind/D-Bus, kernel modules and amdgpu firmware in the image;
+- user accounts, PAM login, and a non-root desktop session;
+- libdrm, Mesa/GBM/EGL, Wayland, libinput/libxkbcommon, Rust toolchain, Smithay, Qt 6, fonts;
+- DHCP lease renewal and hotplug via a network service instead of a boot script.
+
+Milestone mapping: Stage 3.2 A = systemd userspace bootstrap; B = DRM/input
+access; C = Smithay compositor; D = Ropa Shell; E = Ropa Dock; F = login and
+session; G = first graphical Live ISO. Plan and acceptance criteria are in
+`docs/DESKTOP-READINESS.md` section 6.
 
 ## 1. Components
 
@@ -33,11 +52,11 @@ Date: 2026-12-19. Status: planning. No desktop code exists yet.
 
 1. UEFI firmware loads RopaBoot from the ESP.
 2. RopaBoot selects a slot, verifies the UKI signature, and starts the kernel.
-3. Kernel boots, initramfs runs ropa-init (mounts, unlock, verify, switch_root).
-4. systemd starts: udev, journald, D-Bus, NetworkManager, PipeWire, BlueZ, chrony, and RopaOS units.
+3. Kernel boots, initramfs runs ropa-init (mounts, unlock, verify, switch_root). `ropa-init` must reap all children and hand off cleanly; it does not stay as PID 1 on the real root (ADR-0007).
+4. systemd starts: udev, journald, D-Bus, systemd-logind, networkd/resolved, chrony, and RopaOS units. Kernel modules and firmware load from the root image.
 5. Display manager (Ropa Greeter) starts on the default VT and waits for login.
 6. User logs in; ropa-session sets up the user environment and starts the user D-Bus session.
-7. Ropa Compositor starts as the user's graphical session.
+7. Ropa Compositor starts as the user's graphical session (unprivileged, DRM master and input devices granted by logind/udev).
 8. Ropa Shell and Ropa Dock start as Wayland layer-shell clients.
 9. Applications start on demand.
 

@@ -29,18 +29,39 @@ Bootstrap tools in WSL (not shipped in RopaOS): gcc, make, binutils, flex, bison
 | btrfs-progs, cryptsetup, util-linux | to pin | kernel.org / gitlab.com/cryptsetup | GPL-2.0 | Filesystems, LUKS2, system tools | selected |
 | CUPS + fprintd | to pin | openprinting.github.io / freedesktop.org | Apache-2.0 / MIT | Printing, fingerprint (optional) | candidate |
 
+## Desktop userspace foundation (Stage 3.2, review 2026-12-20)
+
+Status of these components at commit `c77e716`: **not built, not shipped**.
+The current images contain only `ropa-init`, static BusyBox and the kernel.
+See `docs/DESKTOP-READINESS.md` section 4 for the essential/optional split.
+
+| Component | Version | Origin | Licence | Purpose | Status |
+|---|---|---|---|---|---|
+| C runtime and base (glibc, libgcc, binutils from RopaOS toolchain) | to pin | gnu.org | LGPL-2.1 / GPL | Dynamic Linux userspace for systemd and desktop apps | selected — Milestone A |
+| systemd (PID 1, udev, logind, journald, networkd, resolved, tmpfiles, sysusers) | to pin | github.com/systemd/systemd | LGPL-2.1 | Service management, devices, seats, DHCP with renewal, DNS from DHCP | selected — Milestone A (ADR-0007) |
+| kmod (`modprobe`, `modinfo`) | to pin | git.kernel.org/pub/scm/utils/kernel/kmod/kmod.git | LGPL-2.1 | Kernel module loading from the root image | selected — Milestone A |
+| linux-firmware (amdgpu subset; full set later) | to pin | git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git | mixed permissive + binary firmware licences | amdgpu firmware and other device firmware on the root image | selected — Milestone A/B |
+| squashfs-tools (host build tool used by the local build script) | to pin | github.com/plougher/squashfs-tools | GPL-2.0 | Build the read-only root image | selected — Milestone A |
+| PAM (linux-pam), shadow | to pin | github.com/linux-pam/linux-pam, github.com/shadow-maint/shadow | BSD/LGPL / BSD | Login, password verification, user accounts | selected — Milestone F |
+
 ## Graphics and desktop
 
 | Component | Version | Origin | Licence | Purpose | Status |
 |---|---|---|---|---|---|
-| Mesa (RADV, RadeonSI, ANV, lavapipe) | to pin | mesa3d.org | MIT | OpenGL/Vulkan drivers (RX 6600 uses RADV) | selected |
-| Vulkan loader | to pin | KhronosGroup/Vulkan-Loader | Apache-2.0 | Vulkan API | selected |
-| Wayland + wayland-protocols | to pin | gitlab.freedesktop.org/wayland | MIT | Display protocol | selected |
-| Smithay | to pin | github.com/Smithay/smithay | MIT | Rust Wayland compositor framework | selected |
-| Qt 6 | to pin | qt.io (LGPLv3 sources) | LGPL-3.0 / GPL | Shell, dock, greeter, application UI | selected |
-| libinput, libdrm, xkbcommon | to pin | freedesktop.org | MIT | Input, DRM, keyboard | selected |
-| XWayland | to pin | x.org | MIT | Legacy X11 and Wine apps | selected |
-| Fonts (Inter or similar open font) | to pin | official font source | OFL-1.1 | RopaOS typography | candidate |
+| Mesa (RADV, RadeonSI, ANV, llvmpipe) + libgbm/EGL/GLES | to pin | mesa3d.org | MIT | OpenGL/Vulkan drivers and buffer allocation (RX 6600 uses RADV); llvmpipe for QEMU software rendering | selected — Milestone B/C (not shipped) |
+| Vulkan loader | to pin | KhronosGroup/Vulkan-Loader | Apache-2.0 | Vulkan API | selected — optional/later (after first GLES compositor) |
+| Wayland + wayland-protocols (+ scanner) | to pin | gitlab.freedesktop.org/wayland | MIT | Display protocol | selected — Milestone C (not shipped) |
+| wlr-layer-shell protocol XML | to pin | github.com/swaywm/wlroots (protocols) | MIT | Shell and dock layer-shell surfaces | selected — Milestone C/D |
+| Smithay | to pin | github.com/Smithay/smithay | MIT | Rust Wayland compositor framework | selected — Milestone C (not shipped) |
+| Rust toolchain (rustc, cargo) + vendored crates | to pin | rust-lang.org | MIT / Apache-2.0 | Build Ropa Compositor and Rust services | selected — Milestone C |
+| Qt 6 (Core, Gui, Qml, Quick, Wayland) | to pin | qt.io (LGPLv3 sources) | LGPL-3.0 / GPL | Shell, dock, greeter, application UI | selected — Milestone D (not shipped) |
+| libinput, libdrm, libxkbcommon, xkeyboard-config | to pin | freedesktop.org | MIT | Input, DRM, keyboard and keymaps | selected — Milestone B (not shipped) |
+| Font stack: FreeType, HarfBuzz, fontconfig + open font (Inter or similar) | to pin | freetype.org, harfbuzz.github.io, freedesktop.org, official font source | FTL/GPL / MIT / MIT / OFL-1.1 | Text rendering for shell, dock, apps | selected/candidate — Milestone D |
+| XWayland | to pin | x.org | MIT | Legacy X11 and Wine apps | selected — optional/later (not in first graphical ISO) |
+| chrony | to pin | chrony.tuxfamily.org | GPL-2.0 | Time sync for HTTPS and certificates | selected — Milestone A/G |
+| PipeWire + WirePlumber + ALSA-lib | to pin | pipewire.org / alsa-project.org | MIT / LGPL | Audio | selected — optional/later (before audio features) |
+| polkit, xdg-desktop-portal | to pin | freedesktop.org | LGPL-2.1 | Privileged desktop actions, portals for sandboxed apps | candidate — after Milestone F |
+| Input method framework (Fcitx 5 or IBus) | to pin | fcitx-im.org / github.com/ibus/ibus | LGPL / GPL | Text input for CJK and other scripts | candidate — later |
 
 ## Applications and libraries
 

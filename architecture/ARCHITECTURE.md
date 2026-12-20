@@ -78,6 +78,22 @@ The same reasoning applies to low-level primitives that are hard to get right: R
 
 For the prototype (Stage 2): UEFI (OVMF) → Linux EFI stub (`BOOTX64.EFI` = bzImage) → built-in initramfs → `ropa-init` → BusyBox shell over the serial console. No boot manager, no graphics yet.
 
+#### 3.1.1 Stage 3.1 reviewed state (2026-12-20, commit `c77e716`)
+
+The reviewed prototype still boots straight into the initramfs: there is no root
+filesystem, no `switch_root`, and no systemd handoff yet. The desktop kernel
+initializes DRM/KMS (`virtio_gpu` and `simpledrm` in QEMU), and the boot network
+script obtains a DHCP lease and verifies route, DNS, gateway and HTTP through
+QEMU user-mode networking.
+
+The review in [`docs/DESKTOP-READINESS.md`](../docs/DESKTOP-READINESS.md) lists
+the gaps that block the desktop: no root image or `switch_root`, kernel modules
+and firmware not shipped in the ISO, PID 1 that reaps only one child and stops
+without coordination, no udev/logind/user accounts/login, no graphical
+userspace, boot-once DHCP with no renewal, and `CONFIG_CMDLINE_OVERRIDE=y`
+blocking bootloader parameters. Stage 3.2 (milestones A–G) closes these gaps;
+the plan is in the same document.
+
 ### 3.2 Storage layout (installed system)
 
 | Partition/subvolume | Format | Purpose |
@@ -224,7 +240,7 @@ docs/              environment, build guide, research, user docs
 
 1. **Unit tests** for each Rust/C++/C module.
 2. **Build verification**: reproducible builds, checksum matches, signature verification.
-3. **QEMU/OVMF boot tests**: UEFI boot, kernel boot, init, services, desktop session, installer dry-run on virtual disks, update + rollback, LUKS unlock, Secure Boot with RopaOS keys, Private Mode network isolation.
+3. **QEMU/OVMF boot tests**: UEFI boot, kernel boot, init, services, desktop session, installer dry-run on virtual disks, update + rollback, LUKS unlock, Secure Boot with RopaOS keys, Private Mode network isolation. Graphics tests use a graphical display backend (VNC localhost or QMP screendump) plus injected input; a `-display none` serial-only run does not verify visible output.
 4. **Integration tests**: application install/remove, Windows compatibility, VM start/stop, media playback, scanning with EICAR test file (safe industry test string).
 5. **Hardware tests** on the reference machine (Ryzen 5 5600, RX 6600, NVMe) and documented hardware list. Nothing is marked supported without a recorded test.
 6. **Security review**: dependency audit, static analysis, permission audit, network leak test for kill switch, independent review before public security claims.

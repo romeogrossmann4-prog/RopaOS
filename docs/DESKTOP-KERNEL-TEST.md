@@ -182,3 +182,26 @@ Run manually with the same desktop ISO and OVMF settings.
 - amdgpu untested on real hardware.
 - Build reproducibility still incomplete (kernel timestamp).
 - QEMU OVMF startup stalls occur intermittently; retries handle them.
+
+## 12. Stage 3.1 final review (2026-12-20)
+
+Reviewed commit: `c77e716`. The sections above record the build and test
+results of Stages 3.1, 3.1.1 and 3.1.2. Section 1 keeps the original 3.1
+ISO hash (`4ad14235...`); the current desktop ISO hash is the one in section
+10 (`be617cf0...`).
+
+The final review checked the boot architecture, networking, graphics
+readiness, userspace foundation, and security/reliability. It adds no code
+changes. Key verified facts from the review:
+
+- The desktop ISO contains only `/EFI/efiboot.img`, `/ROPAOS.txt` and
+  `/boot.catalog`. Kernel modules and firmware are not in the ISO.
+- `virtio_gpu` initializes on minor 0 (fb0) and `simpledrm` on minor 1
+  (fb1). Userspace DRM access is not implemented or tested.
+- The initramfs is the final root: no root image, no `switch_root`, no
+  systemd handoff.
+- Network configuration runs once at boot; it has no lease renewal or hotplug.
+
+Full findings, the essential/optional userspace list, and the Stage 3.2
+milestones A–G with test procedures and acceptance criteria are in
+[`docs/DESKTOP-READINESS.md`](DESKTOP-READINESS.md).

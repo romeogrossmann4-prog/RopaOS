@@ -2,8 +2,9 @@
 
 Status legend: `done`, `in progress`, `planned`, `blocked`, `research`.
 
-Current phase: **Stage 3 preparation — Desktop Kernel & Graphics Foundation** (Stage 2 baseline commit 63804d5)
-Last updated: 2026-12-19
+Current phase: **Stage 3.2 — First Graphical Desktop** (planning complete; implementation not started)
+Last updated: 2026-12-20
+Review baseline: commit `c77e716` (Stage 3.1 complete). Readiness review: [`docs/DESKTOP-READINESS.md`](docs/DESKTOP-READINESS.md).
 
 ## Release definitions
 
@@ -20,7 +21,7 @@ Last updated: 2026-12-19
 |---|---|---|
 | 1 | Environment inspection, research, architecture, plan, repository setup | done |
 | 2 | Bootable prototype: UEFI ISO, kernel, ropa-init, shell, QEMU boot | done — baseline commit 63804d5 (serial prototype) |
-| 3 | Graphical foundation: desktop kernel, graphics stack, compositor, shell, dock, login | in progress — preparation (config, architecture, graphics plan) |
+| 3 | Graphical foundation: desktop kernel, graphics stack, compositor, shell, dock, login | in progress — Stage 3.1 done (desktop kernel + network validated in QEMU); Stage 3.2 planned |
 | 4 | Core system: users, File Manager, Settings, Task Manager, clipboard, notifications, network, audio, devices | planned |
 | 5 | Five core apps: Ropa Virtual, Terminal, Connect, Shield, Player | planned |
 | 6 | Gaming and compatibility: Ropa Store, packages, Wine/Proton, Steam, Vulkan, profiles | planned |
@@ -60,9 +61,37 @@ Last updated: 2026-12-19
 | Desktop architecture (`architecture/desktop-architecture.md`) | done |
 | Kernel config plan update (`docs/KERNEL-STAGE3.md`) | done |
 | QEMU incremental test plan | done (documented; not yet executed) |
-| Implement desktop kernel boot in QEMU | planned |
+| Implement desktop kernel boot in QEMU | done — Stage 3.1 (commit 3c2eaf0; virtio-net binding confirmed a1e9b72) |
+| Real network validation (DHCP, route, DNS, gateway, HTTP) | done — Stage 3.1.2 (commit c77e716; see `docs/DESKTOP-KERNEL-TEST.md` sections 10–11) |
+| Final Stage 3.1 review and desktop readiness plan | done — 2026-12-20 (`docs/DESKTOP-READINESS.md`) |
 | Implement RopaBoot | planned |
-| Implement Ropa Compositor | planned |
+| Implement Ropa Compositor | planned — Stage 3.2 C |
+
+## Stage 3.2 tasks — First Graphical Desktop
+
+Plan and acceptance criteria: [`docs/DESKTOP-READINESS.md`](docs/DESKTOP-READINESS.md) section 6. Do not start a milestone before the previous one is accepted.
+
+| Milestone | Content | Status |
+|---|---|---|
+| A | Graphical userspace bootstrap: squashfs root + tmpfs overlay + `switch_root`, systemd/udev/logind, modules + amdgpu firmware, networkd/resolved DHCP with renewal, PID 1 reaping and clean shutdown | planned |
+| B | DRM and input access: libdrm, Mesa (llvmpipe/RADV), GBM/EGL, libinput, libxkbcommon, logind seat ACLs, DRM and input probes | planned |
+| C | Smithay compositor: Rust toolchain, Wayland, Smithay, DRM/EGL backend, xdg-shell + layer-shell | planned |
+| D | Ropa Shell: Qt 6/QML layer-shell panel, font stack, design tokens | planned |
+| E | Ropa Dock: centered dock, pinned/running apps, Liquid Glass fallback | planned |
+| F | Login and session management: PAM, users, Ropa Greeter, `ropas-session`, logout/lock | planned |
+| G | First graphical Live ISO: squashfs live image, graphical QEMU test, firewall, NTP, reproducibility pass | planned |
+
+### Stage 3.1 review — blocking findings (2026-12-20)
+
+- No real root filesystem and no `switch_root`; the initramfs is the final root.
+- Kernel modules and firmware are not in the desktop ISO (`amdgpu.ko` and firmware are missing).
+- PID 1 reaps only one child and stops without stopping or unmounting anything.
+- No udev, no logind, no user accounts or login. The console shell runs as root without authentication.
+- No graphical userspace (libdrm/GBM/EGL/Mesa, Wayland, Smithay, Rust, Qt 6, fonts, libinput).
+- DHCP runs once at boot with no lease renewal, no hotplug, and partly unvalidated lease data.
+- `CONFIG_CMDLINE_OVERRIDE=y` blocks RopaBoot/UKI parameters.
+
+Full findings: `docs/DESKTOP-READINESS.md`.
 
 ## Next milestones
 
@@ -98,7 +127,7 @@ Last updated: 2026-12-19
 
 | Topic | Needed by | Notes |
 |---|---|---|
-| Service manager: systemd from source vs own `ropad` | M2/M3 | ADR-0007 proposed: systemd from source; `ropa-init` stays initramfs PID 1 |
+| Service manager: systemd from source vs own `ropad` | Stage 3.2 A | ADR-0007 proposed: systemd from source; `ropa-init` stays initramfs PID 1. Review of 2026-12-20 recommends accepting it in Stage 3.2 A (`docs/DESKTOP-READINESS.md`). |
 | Filesystem: btrfs vs ext4 for root | M4 | ADR-0008 proposed: btrfs subvolumes + snapshots |
 | Compositor base: Smithay vs wlroots | M3 | ADR-0003: Smithay (Rust) |
 | Boot manager implementation: Rust UEFI vs systemd-boot fork | M2 | planned own Rust `RopaBoot` |
@@ -107,7 +136,7 @@ Last updated: 2026-12-19
 ## Known blockers and limits
 
 - **Physical hardware tests**: the development host is the first test target. Until the ISO boots on the Ryzen 5 5600 / RX 6600 machine from USB, hardware support claims stay "untested".
-- **Graphics bring-up**: the prototype has no framebuffer/VT/GPU drivers. The RX 6600 (RADV/Mesa, amdgpu) is the first GPU target for Stage 3.
+- **Graphics bring-up**: the desktop kernel has DRM/KMS, SimpleDRM and virtio-gpu, and `amdgpu` is built as a module. Userspace graphics (libdrm, Mesa, Wayland, Smithay, Qt 6) and GPU firmware are not implemented or shipped yet. The RX 6600 (RADV/Mesa, amdgpu) is the first GPU target for Stage 3 and is untested.
 - **Full kernel config build time**: the Stage 2 config is tiny; the desktop/gaming kernel is much larger and will take longer to build.
 - **Secure Boot**: needs a key ceremony (PK/KEK/db), signing infrastructure and OVMF secboot tests with custom keys.
 - **Kernel anti-cheat/DRM**: kernel-level Windows anti-cheat and some DRM will not work with Wine/Proton. Documented, not hidden.
