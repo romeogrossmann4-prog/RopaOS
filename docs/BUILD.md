@@ -95,6 +95,56 @@ The automated test boots QEMU in the foreground with `-serial file:/tmp/ropas-qe
 
 On success it copies the ISO to `build/known-good/` and the log to `tests/results/prototype-qemu-boot-passing.log`.
 
+## Desktop root filesystem build (Stage 3.2 Milestone A)
+
+Status: **implemented in source, not yet verified.** The build has not been
+completed locally. It needs the WSL bootstrap tools listed above plus `meson`,
+`ninja`, `pkg-config`, `gperf`, `autoconf`, `automake`, `libtool`, `bison`,
+`flex`, `m4`, `patch`, `perl`, `gettext`, `msgfmt`, `bzip2`, `unzip`,
+`squashfs-tools`, `file`, and `python3`. It also needs the Linux 6.18.68 source
+tree in the local build cache. Heavy state goes to `/root/.cache/ropos-build`
+(override with `ROPAOS_BUILD_CACHE`).
+
+From the project root in WSL as root:
+
+```bash
+./scripts/build-rootfs.sh
+```
+
+Optional environment variables:
+
+- `ROPAOS_JOBS`: parallel build jobs (default: `nproc`).
+- `ROPAOS_STOP_AFTER`: step name after which to stop.
+- `ROPAOS_BUILD_CACHE`: cache directory.
+
+Stages are stamped under `$CACHE/stamps-rootfs/`; completed stages are skipped
+on the next run. Per-step logs are written to `build/rootfs-logs/`. The script
+pins 28 sources in `manifests/desktop-rootfs-sources.lock` and verifies each
+SHA-256 before use.
+
+Outputs on success:
+
+| File | Description |
+|---|---|
+| `build/rootfs-desktop-a.squashfs` | Read-only SquashFS root image (xz) |
+| `build/out/RopaOS-Desktop-A.iso` | Live ISO with the root image and EFI boot image |
+| `build/out/RopaOS-Desktop-A.iso.sha256` | ISO checksum |
+| `build/out/BUILD-MANIFEST-DESKTOP-A.txt` | Versions, hashes, module and firmware counts |
+| `build/out/desktop-a-firmware.sha256` | Installed AMDGPU firmware checksums |
+
+Tests for this build (see `docs/ROOTFS.md`):
+
+```bash
+# Host-side checks on the SquashFS and ISO (not yet run)
+./scripts/test-rootfs.sh
+
+# QEMU/OVMF boot test with serial markers (not yet run)
+./scripts/test-desktop-rootfs-boot.sh
+```
+
+The build never touches `build/out/RopaOS.iso`, the known-good prototype copy
+or `build/out/RopaOS-Desktop-Test.iso`.
+
 ## Prototype limitations (not bugs, not yet implemented)
 
 - No graphical output yet: serial console only (kernel has no framebuffer/VT/GPU drivers in the small prototype config).

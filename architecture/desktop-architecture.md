@@ -1,20 +1,40 @@
 # RopaOS Desktop Architecture (Stage 3 preparation)
 
-Date: 2026-12-19. Updated: 2026-12-20 (Stage 3.1 review). Status: planning. No desktop code exists yet.
+Date: 2026-12-19. Updated: 2026-12-25 (Stage 3.2 Milestone A source committed).
+Status: Stage 3.2 Milestone A implemented in source, not verified; milestones
+B–G are planning only. No compositor, shell or dock code exists yet.
 
-## 0. Current state and gap (reviewed at commit `c77e716`)
+## 0. Current state and gap
 
-Working today: UEFI boot of a desktop kernel with DRM/KMS (`virtio_gpu` and
-`simpledrm` in QEMU), kernel USB/input/NVMe detection, serial console shell,
-and boot DHCP with route, DNS, gateway and HTTP validation.
+Working and verified today: UEFI boot of a desktop kernel with DRM/KMS
+(`virtio_gpu` and `simpledrm` in QEMU), kernel USB/input/NVMe detection, serial
+console shell, and boot DHCP with route, DNS, gateway and HTTP validation
+(Stage 3.1, commit `c77e716`, 15/15 markers).
+
+Implemented in source, not verified (Stage 3.2 Milestone A, commit `7c494a4`):
+
+- rootfs-mode `ropa-init` with SquashFS read-only lower layer, tmpfs overlay,
+  mount move, root pivot and systemd handoff;
+- `scripts/build-rootfs.sh` pipeline for glibc userspace, systemd 258.2,
+  udev/logind/journald/D-Bus, networkd/resolved, kmod, graphics runtime
+  libraries (Wayland, libdrm, Mesa llvmpipe/radeonsi, libinput, libxkbcommon,
+  font stack, Inter), kernel modules and AMDGPU Navi 23 firmware;
+- `system/rootfs/`: accounts with locked root, no autologin, serial getty,
+  networkd DHCP with resolved DNS from DHCP, in-image self-test;
+- host and QEMU test scripts for Milestone A.
+
+The Milestone A build stopped during LLVM. No SquashFS root image or
+`RopaOS-Desktop-A.iso` exists yet, and the Milestone A tests have not been run.
+Details: [`docs/ROOTFS.md`](../docs/ROOTFS.md).
 
 Not present yet (full list in [`docs/DESKTOP-READINESS.md`](../docs/DESKTOP-READINESS.md)):
 
-- real root filesystem, squashfs + tmpfs overlay, `switch_root`, and systemd as PID 1;
-- systemd/udev/journald/logind/D-Bus, kernel modules and amdgpu firmware in the image;
-- user accounts, PAM login, and a non-root desktop session;
-- libdrm, Mesa/GBM/EGL, Wayland, libinput/libxkbcommon, Rust toolchain, Smithay, Qt 6, fonts;
-- DHCP lease renewal and hotplug via a network service instead of a boot script.
+- a verified build and boot of the Milestone A root filesystem;
+- PAM login and a non-root desktop session;
+- Rust toolchain, Smithay, Qt 6, compositor, shell, dock and greeter;
+- DRM/input probes and logind seat ACL tests.
+
+Verified today: the Stage 3.1 prototype state described above.
 
 Milestone mapping: Stage 3.2 A = systemd userspace bootstrap; B = DRM/input
 access; C = Smithay compositor; D = Ropa Shell; E = Ropa Dock; F = login and

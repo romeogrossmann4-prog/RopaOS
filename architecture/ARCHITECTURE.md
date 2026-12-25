@@ -1,6 +1,6 @@
 # RopaOS — Technical Architecture
 
-Version 0.1 (architecture baseline) — 2026-12-19
+Version 0.2 — updated 2026-12-25 (Stage 3.2 Milestone A source status)
 Founders: Romeo and Paul. Slogan: **GAMING WITHOUT LIMITS.**
 
 This document describes the complete RopaOS architecture. It states what is independently developed, what comes from upstream, how subsystems interact, and why the main decisions were made. Details of each decision are in [DECISIONS.md](DECISIONS.md). Components and licences are in [DEPENDENCIES.md](DEPENDENCIES.md). Risks are in [RISKS.md](RISKS.md).
@@ -78,21 +78,54 @@ The same reasoning applies to low-level primitives that are hard to get right: R
 
 For the prototype (Stage 2): UEFI (OVMF) → Linux EFI stub (`BOOTX64.EFI` = bzImage) → built-in initramfs → `ropa-init` → BusyBox shell over the serial console. No boot manager, no graphics yet.
 
-#### 3.1.1 Stage 3.1 reviewed state (2026-12-20, commit `c77e716`)
+#### 3.1.1 Stage 3.1 reviewed state (2026-12-20, commit `c77e716`) — verified
 
-The reviewed prototype still boots straight into the initramfs: there is no root
-filesystem, no `switch_root`, and no systemd handoff yet. The desktop kernel
-initializes DRM/KMS (`virtio_gpu` and `simpledrm` in QEMU), and the boot network
-script obtains a DHCP lease and verifies route, DNS, gateway and HTTP through
-QEMU user-mode networking.
+The Stage 3.1 prototype boots straight into the initramfs: there is no root
+filesystem, no root handoff, and no systemd. The desktop kernel initializes
+DRM/KMS (`virtio_gpu` and `simpledrm` in QEMU), and the boot network script
+obtains a DHCP lease and verifies route, DNS, gateway and HTTP through QEMU
+user-mode networking. The boot test passed all 15 markers (2026-12-20).
 
 The review in [`docs/DESKTOP-READINESS.md`](../docs/DESKTOP-READINESS.md) lists
-the gaps that block the desktop: no root image or `switch_root`, kernel modules
+the gaps that block the desktop: no root image or root handoff, kernel modules
 and firmware not shipped in the ISO, PID 1 that reaps only one child and stops
 without coordination, no udev/logind/user accounts/login, no graphical
 userspace, boot-once DHCP with no renewal, and `CONFIG_CMDLINE_OVERRIDE=y`
 blocking bootloader parameters. Stage 3.2 (milestones A–G) closes these gaps;
 the plan is in the same document.
+
+#### 3.1.2 Stage 3.2 Milestone A — implemented in source, not verified
+
+Commit `7c494a4` adds the source for Milestone A. **It is not verified yet.**
+The local build stopped during the LLVM build, so no SquashFS root image and no
+`RopaOS-Desktop-A.iso` exist, and neither Milestone A test has been run.
+
+Implemented in source:
+
+- `ropa-init` rootfs mode (`-DROPA_ROOTFS=1`): mounts the SquashFS root image
+  from the boot medium as a read-only lower layer, builds a tmpfs overlay under
+  `/overlay`, moves `/dev`, `/proc` and `/sys`, pivots root and executes
+  systemd as the final PID 1 (ADR-0007, ADR-0010). It reaps children with
+  `SIGCHLD` and starts an emergency shell on root failure. The prototype
+  initramfs-only path is unchanged.
+- `scripts/build-rootfs.sh`: local cross toolchain (binutils 2.44, GCC 15.2.0,
+  glibc 2.42), systemd 258.2, D-Bus, kmod, util-linux, graphics runtime
+  libraries (Wayland, libdrm, Mesa llvmpipe/radeonsi, libinput, libxkbcommon,
+  font stack, Inter font), kernel modules, AMDGPU Navi 23 firmware subset,
+  source-built BusyBox, SquashFS image and live ISO.
+- `manifests/desktop-rootfs-sources.lock`: 28 pinned sources with SHA-256.
+- `system/rootfs/`: accounts with a locked root account, `os-release`,
+  systemd units, networkd DHCP configuration, resolved with DNS from DHCP only,
+  serial getty without autologin, and an in-image self-test service.
+- `scripts/test-rootfs.sh` (host checks) and
+  `scripts/test-desktop-rootfs-boot.sh` (QEMU/OVMF boot markers). Both are
+  written but have not been run.
+
+Detailed description: [`docs/ROOTFS.md`](../docs/ROOTFS.md).
+
+Still future design in this stage: milestones B–G (DRM/input access, Smithay
+compositor, Ropa Shell, Ropa Dock, login and session, first graphical Live
+ISO). No compositor, shell, dock, Qt, login UI or graphical output exists.
 
 ### 3.2 Storage layout (installed system)
 
@@ -211,30 +244,40 @@ Service rules: least privilege (each unit has its own user, capabilities, sandbo
 | Store | Ropa Store UI/daemon, `.rpk` format, ratings | Flatpak, OSTree (if used by Flatpak) |
 | Identity | Name, logo, palette, Liquid Glass design system, icons, boot animation, sounds, all UI text | — |
 
-## 6. Repository layout (actual and target)
+## 6. Repository layout (actual, and planned directories)
+
+Actual directories in the repository:
 
 ```
-architecture/      ADRs, architecture, dependencies, risks, diagrams
-assets/branding/   Original logo and identity assets
-boot/              RopaBoot (planned)
-kernel/configs/    ropos_proto.config, later ropos_defconfig + patches/
-init/              ropa-init (C prototype -> Rust planned)
+architecture/      Architecture, ADRs, dependencies, risks, diagrams
+docs/              Build guide, rootfs notes, readiness review, research, licensing
+manifests/         Pinned source manifests (desktop-rootfs-sources.lock)
+assets/branding/   Original logo and identity assets (ropos-mark.svg)
+kernel/configs/    ropos_proto.config and ropos_desktop.config
+init/              ropa-init (C prototype + rootfs mode), ropos-net.sh, udhcpc.script
 scripts/           Build, QEMU, test scripts and Windows wrappers
-tests/             Test plans, scripts, results
-desktop/           shell, compositor, dock, window-manager, notifications, settings (planned)
-applications/      ropa-virtual, ropa-terminal, ropa-connect, ropa-shield, ropa-player, ... (planned)
-system/            services, users, init units (planned)
-compatibility/     ropacompat (planned)
-gaming/            profiles, overlays (planned)
-networking/        firewall, DNS, Tor integration (planned)
-security/          shield, permissions, keys (planned)
-updates/           ropa-update (planned)
-installer/         installer UI + backend (planned)
-recovery/          recovery environment (planned)
-packages/          package format and recipes (planned)
-manifests/         pinned source manifest (planned)
-docs/              environment, build guide, research, user docs
+tests/             Test overview and recorded test results
+build/             Local build output and caches (not committed)
 ```
+
+Planned directories (future design only, not present yet):
+
+```
+boot/              RopaBoot UEFI boot manager
+desktop/           compositor, shell, dock, greeter, settings, notifications
+applications/      ropa-virtual, ropa-terminal, ropa-connect, ropa-shield, ropa-player, ...
+compatibility/     ropacompat
+gaming/            profiles, overlays
+networking/        firewall, DNS, Tor integration
+security/          shield, permissions, keys
+updates/           ropa-update
+installer/         installer UI and backend
+recovery/          recovery environment
+packages/          package format and recipes
+```
+
+`system/rootfs/` exists now and holds the Stage 3.2 Milestone A runtime
+configuration. The planned service directories above do not exist yet.
 
 ## 7. Testing strategy
 

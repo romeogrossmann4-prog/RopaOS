@@ -34,6 +34,27 @@ What was **not** tested in this run:
 - Graphics output (not implemented in the prototype).
 - Secure Boot with RopaOS keys, installer, updates, applications.
 
+## Stage 3.1 desktop kernel and network test — PASSED (2026-12-20)
+
+Script: `scripts/test-desktop-boot.sh`. QEMU 10.2.1 + OVMF, KVM,
+virtio-net-pci with QEMU user-mode networking. 15/15 checks passed. Results
+are recorded in `CHANGELOG.md` and `docs/DESKTOP-KERNEL-TEST.md`. The local
+serial log is `tests/results/desktop-kernel-qemu.log` (not committed because
+`tests/results/*.log` is ignored).
+
+## Stage 3.2 Milestone A root filesystem tests — NOT YET RUN
+
+These scripts exist in the repository but have not been executed. No
+`RopaOS-Desktop-A.iso` or `rootfs-desktop-a.squashfs` exists yet, because the
+Milestone A build has not completed.
+
+| Script | Purpose | State |
+|---|---|---|
+| `scripts/test-rootfs.sh` | Host-side checks on the SquashFS root image and ISO | Not yet run |
+| `scripts/test-desktop-rootfs-boot.sh` | QEMU/OVMF boot test that checks the serial `ROPAOS_*` markers | Not yet run |
+
+See `docs/ROOTFS.md` for the expected contents and acceptance checks.
+
 ## Planned test areas (later stages)
 
 - UEFI Secure Boot with RopaOS keys (OVMF secboot vars)

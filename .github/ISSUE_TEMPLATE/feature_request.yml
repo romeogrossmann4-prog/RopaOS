@@ -1,0 +1,60 @@
+name: Feature request
+description: Suggest a feature or improvement for RopaOS.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check ROADMAP.md first. Features outside the current stage may be
+        planned already. Keep requests aligned with the project rules in AGENTS.md.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or need
+      description: What user or developer problem should this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the feature and how it fits the RopaOS architecture.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Build and tooling
+        - Init and boot
+        - Root filesystem and services
+        - Graphics and desktop
+        - Applications
+        - Gaming and compatibility
+        - Security and privacy
+        - Installer and updates
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: milestone
+    attributes:
+      label: Related stage or milestone
+      placeholder: e.g. Stage 3.2 Milestone B, or "not planned yet"
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other options, including upstream components that already solve this.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I checked ROADMAP.md and existing issues for a duplicate.
+          required: true
+        - label: This request does not ask for a distribution base or prebuilt distribution packages.
+          required: true

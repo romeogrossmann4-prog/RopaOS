@@ -30,6 +30,22 @@ flowchart LR
     I --> B[BusyBox sh on ttyS0]
 ```
 
+## Stage 3.2 Milestone A boot chain (implemented in source, not verified)
+
+```mermaid
+flowchart LR
+    O[OVMF UEFI firmware] --> E[El Torito ESP<br/>EFI/BOOT/BOOTX64.EFI = bzImage]
+    E --> K[Linux 6.18.68<br/>desktop config]
+    K --> R[Built-in initramfs<br/>static ropa-init + BusyBox]
+    R --> I[ropa-init PID 1]
+    I --> M[Mount rootfs.squashfs read-only<br/>lower layer]
+    M --> T[tmpfs overlay upper/work<br/>under /overlay]
+    T --> P[Move /dev /proc /sys<br/>pivot root]
+    P --> S[systemd as PID 1]
+    S --> SV[udev, journald, logind,<br/>D-Bus, networkd, resolved]
+    SV --> G[serial getty + selftest<br/>no graphical session]
+```
+
 ## A/B update with automatic rollback
 
 ```mermaid

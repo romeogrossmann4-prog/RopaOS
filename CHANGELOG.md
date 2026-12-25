@@ -3,6 +3,39 @@
 All notable changes to RopaOS are recorded here.
 Format follows Keep a Changelog. Version numbers use SemVer for RopaOS releases.
 
+## [0.1.0-dev] — 2026-12-25
+
+### Added (public open-source collaboration preparation — docs only)
+- Rewrote `README.md` for public collaboration: identity, founders, verified
+  status, architecture overview, implemented vs planned features, local build
+  and QEMU test instructions, repository structure, roadmap, contributing and
+  licensing.
+- Updated `ROADMAP.md` with four states (done, implemented/not verified, in
+  progress, planned). Stage 3.2 Milestone A is marked implemented in source and
+  not verified. Milestones B–G and later desktop, installer, hardware,
+  application and gaming milestones are listed.
+- Updated architecture documents: `architecture/ARCHITECTURE.md`,
+  `desktop-architecture.md`, `DEPENDENCIES.md` and `DIAGRAMS.md` now describe the
+  actual boot chain, kernel, `ropa-init`, root filesystem and initramfs, and
+  separate current implementation from future design.
+- Added `docs/ROOTFS.md` (Stage 3.2 Milestone A root filesystem and boot
+  handoff) and `docs/LICENSING.md` (MIT recommendation, pending founder
+  approval; no licence applied).
+- Added `CONTRIBUTING.md` and `SECURITY.md`.
+- Added GitHub collaboration files: `.github/ISSUE_TEMPLATE/bug_report.yml`,
+  `.github/ISSUE_TEMPLATE/feature_request.yml` and
+  `.github/pull_request_template.md`.
+- Added `docs/GITHUB-PLAN.md` with milestones, issues and GitHub CLI commands.
+- Extended `docs/BUILD.md` and `tests/README.md` for the Stage 3.2 Milestone A
+  build and tests.
+
+### Status note
+
+Documentation and collaboration files only. No functional code changed. No
+build or QEMU test was run in this change. The Stage 3.2 Milestone A build is
+still incomplete: the local build stopped during LLVM, and neither Milestone A
+test has been run.
+
 ## [0.1.0-dev] — 2026-12-20
 
 ### Added (Stage 3.1 final review and desktop readiness — docs only)

@@ -31,17 +31,31 @@ Bootstrap tools in WSL (not shipped in RopaOS): gcc, make, binutils, flex, bison
 
 ## Desktop userspace foundation (Stage 3.2, review 2026-12-20)
 
-Status of these components at commit `c77e716`: **not built, not shipped**.
-The current images contain only `ropa-init`, static BusyBox and the kernel.
-See `docs/DESKTOP-READINESS.md` section 4 for the essential/optional split.
+Status: the Stage 3.2 Milestone A pipeline (`scripts/build-rootfs.sh`) pins 28
+sources in `manifests/desktop-rootfs-sources.lock`, each with official HTTPS URL
+and SHA-256. **No Milestone A root image or ISO has been produced yet**, and the
+Milestone A tests have not been run. The verified prototype image (Stage 2) and
+desktop test image (Stage 3.1) still contain only `ropa-init`, BusyBox and the
+kernel. GPG signature verification is not yet automated.
+
+Pinned versions in the Milestone A manifest: binutils 2.44, GCC 15.2.0, glibc
+2.42, BusyBox 1.37.0, systemd 258.2, expat 2.7.1, zlib 1.3.1, D-Bus 1.16.2,
+kmod 34, libcap 2.76, libxcrypt 4.4.38, util-linux 2.40.4, libffi 3.4.7,
+Wayland 1.24.0, wayland-protocols 1.44, libdrm 2.4.124, libxkbcommon 1.8.0,
+xkeyboard-config 2.44, libevdev 1.13.4, mtdev 1.1.6, libinput 1.28.1, FreeType
+2.13.3, HarfBuzz 10.4.0, fontconfig 2.16.0, LLVM 19.1.7, Mesa 25.0.7,
+linux-firmware 20250627 (AMDGPU subset), Inter 4.1.
+
+See `docs/DESKTOP-READINESS.md` section 4 for the essential/optional split and
+`docs/ROOTFS.md` for what is in the Milestone A image.
 
 | Component | Version | Origin | Licence | Purpose | Status |
 |---|---|---|---|---|---|
-| C runtime and base (glibc, libgcc, binutils from RopaOS toolchain) | to pin | gnu.org | LGPL-2.1 / GPL | Dynamic Linux userspace for systemd and desktop apps | selected — Milestone A |
-| systemd (PID 1, udev, logind, journald, networkd, resolved, tmpfiles, sysusers) | to pin | github.com/systemd/systemd | LGPL-2.1 | Service management, devices, seats, DHCP with renewal, DNS from DHCP | selected — Milestone A (ADR-0007) |
-| kmod (`modprobe`, `modinfo`) | to pin | git.kernel.org/pub/scm/utils/kernel/kmod/kmod.git | LGPL-2.1 | Kernel module loading from the root image | selected — Milestone A |
-| linux-firmware (amdgpu subset; full set later) | to pin | git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git | mixed permissive + binary firmware licences | amdgpu firmware and other device firmware on the root image | selected — Milestone A/B |
-| squashfs-tools (host build tool used by the local build script) | to pin | github.com/plougher/squashfs-tools | GPL-2.0 | Build the read-only root image | selected — Milestone A |
+| C runtime and base (glibc, libgcc, binutils from RopaOS toolchain) | binutils 2.44, GCC 15.2.0, glibc 2.42 | gnu.org | LGPL-2.1 / GPL | Dynamic Linux userspace for systemd and desktop apps | pinned — Milestone A (build incomplete) |
+| systemd (PID 1, udev, logind, journald, networkd, resolved, tmpfiles, sysusers) | 258.2 | github.com/systemd/systemd | LGPL-2.1 | Service management, devices, seats, DHCP with renewal, DNS from DHCP | pinned — Milestone A (build incomplete) |
+| kmod (`modprobe`, `modinfo`) | 34 | git.kernel.org/pub/scm/utils/kernel/kmod/kmod.git | LGPL-2.1 | Kernel module loading from the root image | pinned — Milestone A (build incomplete) |
+| linux-firmware (amdgpu subset; full set later) | 20250627 | git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git | mixed permissive + binary firmware licences | amdgpu firmware and other device firmware on the root image | pinned — Milestone A/B (build incomplete) |
+| squashfs-tools (host build tool used by the local build script) | bootstrap package | github.com/plougher/squashfs-tools | GPL-2.0 | Build the read-only root image | selected — Milestone A (build incomplete) |
 | PAM (linux-pam), shadow | to pin | github.com/linux-pam/linux-pam, github.com/shadow-maint/shadow | BSD/LGPL / BSD | Login, password verification, user accounts | selected — Milestone F |
 
 ## Graphics and desktop
