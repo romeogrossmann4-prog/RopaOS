@@ -1,0 +1,16 @@
+[Unit]
+Description=RopaOS Stage 3.2 Milestone A root filesystem self-test
+After=local-fs.target systemd-udevd.service systemd-networkd.service systemd-resolved.service dbus.service systemd-logind.service
+Wants=systemd-networkd.service systemd-resolved.service dbus.service systemd-logind.service
+ConditionPathExists=/usr/libexec/ropos/selftest.sh
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/ropos/selftest.sh
+RemainAfterExit=yes
+TimeoutStartSec=90
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

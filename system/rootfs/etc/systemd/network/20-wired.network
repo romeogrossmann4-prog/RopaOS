@@ -1,0 +1,22 @@
+# RopaOS wired DHCP for Stage 3.2 Milestone A.
+# Matches eth* and predictable en* names. DNS comes only from DHCP option 6.
+[Match]
+Name=en* eth*
+Type=ether
+
+[Network]
+DHCP=ipv4
+IPv6AcceptRA=no
+LinkLocalAddressing=no
+LLDP=no
+EmitLLDP=no
+
+[DHCPv4]
+UseDNS=yes
+UseRoutes=yes
+UseNTP=no
+UseGateway=yes
+UseHostname=no
+UseDomains=yes
+RouteMetric=100
+ClientIdentifier=mac

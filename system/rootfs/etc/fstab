@@ -1,0 +1,2 @@
+# RopaOS live root. The live system mounts its root from the read-only image
+# with a RAM overlay. No block filesystem entries are mounted from fstab.

@@ -1,0 +1,32 @@
+# RopaOS desktop rootfs source lock (Stage 3.2 Milestone A).
+# Format: name|url|sha256
+# SHA-256 computed from the official HTTPS download in the local cache.
+# GPG signature verification is not yet automated (tracked in docs/ROOTFS.md).
+binutils-2.44.tar.xz|https://ftp.gnu.org/gnu/binutils/binutils-2.44.tar.xz|ce2017e059d63e67ddb9240e9d4ec49c2893605035cd60e92ad53177f4377237
+gcc-15.2.0.tar.xz|https://ftp.gnu.org/gnu/gcc/gcc-15.2.0/gcc-15.2.0.tar.xz|438fd996826b0c82485a29da03a72d71d6e3541a83ec702df4271f6fe025d24e
+glibc-2.42.tar.xz|https://ftp.gnu.org/gnu/glibc/glibc-2.42.tar.xz|d1775e32e4628e64ef930f435b67bb63af7599acb6be2b335b9f19f16509f17f
+busybox-1.37.0.tar.bz2|https://busybox.net/downloads/busybox-1.37.0.tar.bz2|3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4
+systemd-258.2.tar.gz|https://github.com/systemd/systemd/archive/refs/tags/v258.2.tar.gz|05208e76bf1f9b369b1a8159e6631ef67c82f2d27c21e931962026a79bf4ba64
+expat-2.7.1.tar.xz|https://github.com/libexpat/libexpat/releases/download/R_2_7_1/expat-2.7.1.tar.xz|354552544b8f99012e5062f7d570ec77f14b412a3ff5c7d8d0dae62c0d217c30
+zlib-1.3.1.tar.gz|https://zlib.net/fossils/zlib-1.3.1.tar.gz|9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23
+dbus-1.16.2.tar.xz|https://dbus.freedesktop.org/releases/dbus/dbus-1.16.2.tar.xz|0ba2a1a4b16afe7bceb2c07e9ce99a8c2c3508e5dec290dbb643384bd6beb7e2
+kmod-34.tar.xz|https://mirrors.edge.kernel.org/pub/linux/utils/kernel/kmod/kmod-34.tar.xz|12e7884484151fbd432b6a520170ea185c159f4393c7a2c2a886ab820313149a
+libcap-2.76.tar.xz|https://mirrors.edge.kernel.org/pub/linux/libs/security/linux-privs/libcap2/libcap-2.76.tar.xz|629da4ab29900d0f7fcc36227073743119925fd711c99a1689bbf5c9b40c8e6f
+libxcrypt-4.4.38.tar.xz|https://github.com/besser82/libxcrypt/releases/download/v4.4.38/libxcrypt-4.4.38.tar.xz|80304b9c306ea799327f01d9a7549bdb28317789182631f1b54f4511b4206dd6
+util-linux-2.40.4.tar.xz|https://mirrors.edge.kernel.org/pub/linux/utils/util-linux/v2.40/util-linux-2.40.4.tar.xz|5c1daf733b04e9859afdc3bd87cc481180ee0f88b5c0946b16fdec931975fb79
+libffi-3.4.7.tar.gz|https://github.com/libffi/libffi/releases/download/v3.4.7/libffi-3.4.7.tar.gz|138607dee268bdecf374adf9144c00e839e38541f75f24a1fcf18b78fda48b2d
+wayland-1.24.0.tar.xz|https://gitlab.freedesktop.org/wayland/wayland/-/releases/1.24.0/downloads/wayland-1.24.0.tar.xz|82892487a01ad67b334eca83b54317a7c86a03a89cfadacfef5211f11a5d0536
+wayland-protocols-1.44.tar.xz|https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/1.44/downloads/wayland-protocols-1.44.tar.xz|3df1107ecf8bfd6ee878aeca5d3b7afd81248a48031e14caf6ae01f14eebb50e
+libdrm-2.4.124.tar.xz|https://dri.freedesktop.org/libdrm/libdrm-2.4.124.tar.xz|ac36293f61ca4aafaf4b16a2a7afff312aa4f5c37c9fbd797de9e3c0863ca379
+libxkbcommon-1.8.0.tar.gz|https://github.com/xkbcommon/libxkbcommon/archive/refs/tags/xkbcommon-1.8.0.tar.gz|025c53032776ed850fbfb92683a703048cd70256df4ac1a1ec41ed3455d5d39c
+xkeyboard-config-2.44.tar.xz|https://www.x.org/releases/individual/data/xkeyboard-config/xkeyboard-config-2.44.tar.xz|54d2c33eeebb031d48fa590c543e54c9bcbd0f00386ebc6489b2f47a0da4342a
+libevdev-1.13.4.tar.xz|https://www.freedesktop.org/software/libevdev/libevdev-1.13.4.tar.xz|f00ab8d42ad8b905296fab67e13b871f1a424839331516642100f82ad88127cd
+mtdev-1.1.6.tar.bz2|https://bitmath.org/code/mtdev/mtdev-1.1.6.tar.bz2|15d7b28da8ac71d8bc8c9287c2045fd174267bc740bec10cfda332dc1204e0e0
+libinput-1.28.1.tar.gz|https://gitlab.freedesktop.org/libinput/libinput/-/archive/1.28.1/libinput-1.28.1.tar.gz|a13f8c9a7d93df3c85c66afd135f0296701d8d32f911991b7aa4273fdd6a42a3
+freetype-2.13.3.tar.xz|https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz|0550350666d427c74daeb85d5ac7bb353acba5f76956395995311a9c6f063289
+harfbuzz-10.4.0.tar.xz|https://github.com/harfbuzz/harfbuzz/releases/download/10.4.0/harfbuzz-10.4.0.tar.xz|480b6d25014169300669aa1fc39fb356c142d5028324ea52b3a27648b9beaad8
+fontconfig-2.16.0.tar.xz|https://www.freedesktop.org/software/fontconfig/release/fontconfig-2.16.0.tar.xz|6a33dc555cc9ba8b10caf7695878ef134eeb36d0af366041f639b1da9b6ed220
+llvm-project-19.1.7.src.tar.xz|https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/llvm-project-19.1.7.src.tar.xz|82401fea7b79d0078043f7598b835284d6650a75b93e64b6f761ea7b63097501
+mesa-25.0.7.tar.xz|https://archive.mesa3d.org/mesa-25.0.7.tar.xz|592272df3cf01e85e7db300c449df5061092574d099da275d19e97ef0510f8a6
+linux-firmware-20250627.tar.xz|https://cdn.kernel.org/pub/linux/kernel/firmware/linux-firmware-20250627.tar.xz|edefb1d2a538367abf9558802fee3cd135ebb19a4a5890c8eefb3416a92a6b89
+Inter-4.1.zip|https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip|9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e

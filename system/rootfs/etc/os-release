@@ -1,0 +1,9 @@
+NAME="RopaOS"
+VERSION="0.1.0-dev"
+BUILD="desktop-a"
+CODENAME="Stage 3.2 Milestone A"
+ID=ropos
+ID_LIKE=ropos
+PRETTY_NAME="RopaOS 0.1.0-dev (Stage 3.2 Milestone A)"
+ANSI_COLOR="1;31"
+HOME_URL="https://ropos.invalid"

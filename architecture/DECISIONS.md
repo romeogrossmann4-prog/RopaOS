@@ -39,11 +39,20 @@ Format: ID, title, status, decision, reason, consequences.
 **Consequences:** Key ceremony and signing infrastructure needed before RC. Security claims require tests and independent review.
 
 ## ADR-0007 — Service manager: systemd from source; own initramfs init
-**Status:** Proposed (needs confirmation in Stage 3.2 A)
+**Status:** Accepted (2026-12-20, Stage 3.2 Milestone A)
 **Decision:** The initramfs PID 1 is RopaOS's own `ropa-init`. On the real root, upstream systemd (built from source by RopaOS, with RopaOS units and configuration) supervises services. No distribution systemd package or preset is used.
-**Review note (2026-12-20):** The Stage 3.1 review found that the prototype PID 1 reaps only one child and has no service supervision, device management, seat management, or login. The review recommends accepting this ADR at the start of Stage 3.2 A. See `docs/DESKTOP-READINESS.md` sections 1, 4 and 6.
+**Conditions checked before acceptance (2026-12-20):**
+- `ropa-init` stays PID 1 only inside the initramfs. It mounts the read-only root and overlay, moves the needed mounts, and executes the systemd handoff with `switch_root`/exec. It does not stay alive on the real root. There is only one init system at a time.
+- The prototype (`RopaOS.iso`) keeps the initramfs-only shell path. ADR-0007 applies to the desktop root filesystem only.
+- systemd is built from a pinned upstream source with RopaOS configuration. No distribution unit files or presets are inherited.
 **Reason:** A complete, reliable service manager with cgroups, sandboxing, logind and socket activation is a large, security-sensitive piece; systemd is explicitly allowed as an upstream component. `ropa-init` still gives RopaOS full control of early boot, unlock, verification and the Live/Private Mode logic.
-**Consequences:** Building systemd adds dependencies (meson, etc.). RopaOS unit hardening is mandatory.
+**Consequences:** Building systemd adds dependencies (meson, etc.). RopaOS unit hardening is mandatory. Stage 3.2 A completes the handoff and service supervision.
+
+## ADR-0010 — Live root filesystem: SquashFS lower + tmpfs overlay, switch_root to systemd
+**Status:** Accepted (2026-12-20, Stage 3.2 Milestone A)
+**Decision:** The Stage 3.2 desktop root is a SquashFS image stored on the boot medium. `ropa-init` mounts it read-only as the overlay lower layer, mounts a RAM-backed tmpfs overlay (upper/work) under `/run/overlay`, and starts systemd on the merged overlay with `switch_root` semantics (same PID 1). The initramfs remains a separate, small root that is removed from view after the handoff. Writable runtime state lives in RAM until a later persistence/install milestone. The installed system later uses btrfs + A/B slots (ADR-0004, ADR-0008); the boot handoff stays the same.
+**Reason:** A read-only verified base plus a RAM overlay gives a clean live environment with no writes to internal disks. It gives systemd a normal writable `/etc`, `/var`, and `/run` without changing the immutable image.
+**Consequences:** Builds must produce a SquashFS image and an ISO that contains it. `/etc/machine-id` is generated at runtime in the overlay. Data does not persist across reboots. Booting needs a working loop device or direct mount support in the initramfs.
 
 ## ADR-0008 — Root filesystem: btrfs
 **Status:** Proposed
